@@ -29,7 +29,9 @@ export function RelationshipLevelsView() {
       title: 'Acquaintance',
       xp: 'Level 1 - 3',
       icon: '🐾',
+      image: 'https://images.unsplash.com/photo-1548767797-d8c844163c4c?auto=format&fit=crop&w=200&q=80',
       benefits: ['Access to daily feeding log', 'Water intake tracker', 'Basic reminders'],
+      unlocked: activeTier >= 1,
       current: activeTier === 1,
     },
     {
@@ -37,7 +39,9 @@ export function RelationshipLevelsView() {
       title: 'Companion',
       xp: 'Level 4 - 7',
       icon: '🐶',
+      image: 'https://images.unsplash.com/photo-1537151625747-768eb6cf92b2?auto=format&fit=crop&w=200&q=80',
       benefits: ['Medical passport & vaccine logs', 'Allergy tracking', 'Custom reminder sounds'],
+      unlocked: activeTier >= 2,
       current: activeTier === 2,
     },
     {
@@ -45,7 +49,9 @@ export function RelationshipLevelsView() {
       title: 'Soulbound Friend',
       xp: 'Level 8 - 11',
       icon: '💖',
+      image: 'https://images.unsplash.com/photo-1561037404-61cd46aa615b?auto=format&fit=crop&w=200&q=80',
       benefits: ['15% discount across pet store', 'PAWdiCURE AI personalized assistant', 'Family sharing access'],
+      unlocked: activeTier >= 3,
       current: activeTier === 3,
     },
     {
@@ -53,7 +59,9 @@ export function RelationshipLevelsView() {
       title: 'Pack Alpha Guardian',
       xp: 'Level 12 - 15',
       icon: '👑',
+      image: 'https://images.unsplash.com/photo-1517849845537-4d257902454a?auto=format&fit=crop&w=200&q=80',
       benefits: ['Exclusive silver badge & avatars', 'Priority store deliveries', 'Custom nutritional formulation'],
+      unlocked: activeTier >= 4,
       current: activeTier === 4,
     },
     {
@@ -61,7 +69,9 @@ export function RelationshipLevelsView() {
       title: 'Eternal Bond',
       xp: 'Level 16+',
       icon: '✨',
+      image: 'https://images.unsplash.com/photo-1583511655857-d19b40a7a54e?auto=format&fit=crop&w=200&q=80',
       benefits: ['VIP Golden profile passport', 'Free annual telemedicine check', 'Immortalized companion plaque'],
+      unlocked: activeTier >= 5,
       current: activeTier === 5,
     },
   ];
@@ -107,8 +117,18 @@ export function RelationshipLevelsView() {
           >
             <div className="flex items-start justify-between">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-2xl bg-white border border-slate-100 flex items-center justify-center text-xl shadow-2xs">
-                  {lvl.icon}
+                <div className="relative w-12 h-12 rounded-full overflow-hidden bg-slate-100 border border-slate-200 shadow-2xs shrink-0">
+                  <img
+                    src={lvl.image}
+                    alt={lvl.title}
+                    className={`w-full h-full object-cover ${lvl.unlocked ? '' : 'grayscale opacity-50'}`}
+                    onError={(e) => {
+                      (e.target as HTMLElement).style.display = 'none';
+                    }}
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-transparent flex items-end justify-center pb-0.5 text-xs">
+                    <span>{lvl.icon}</span>
+                  </div>
                 </div>
                 <div>
                   <div className="flex items-center gap-2">

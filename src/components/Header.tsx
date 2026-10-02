@@ -3,6 +3,7 @@ import { Pet } from '../types';
 import {
   Flame,
   Settings,
+  User,
 } from 'lucide-react';
 
 interface HeaderProps {
@@ -11,6 +12,8 @@ interface HeaderProps {
   streakDays: number;
   isSyncing: boolean;
   isOnline: boolean;
+  userPhoto?: string;
+  userName?: string;
   onSelectPet: (petId: string) => void;
   onOpenAddPet: () => void;
   onOpenEmergency: () => void;
@@ -23,6 +26,9 @@ interface HeaderProps {
 
 export function Header({
   streakDays,
+  userPhoto,
+  userName = 'Pet Parent',
+  onOpenProfile,
   onOpenSettings,
   isTutorialActive = false,
 }: HeaderProps) {
@@ -44,7 +50,7 @@ export function Header({
             </span>
           </div>
 
-          {/* Right: Streak & Settings */}
+          {/* Right: Streak, User Avatar & Settings */}
           <div className="flex items-center gap-2 shrink-0">
             {/* Streak badge */}
             <div
@@ -54,6 +60,28 @@ export function Header({
               <Flame className="w-3.5 h-3.5 text-[var(--primary)] fill-[var(--primary)]/50" />
               <span>{streakDays}d</span>
             </div>
+
+            {/* Profile Avatar Tab Shortcut */}
+            <button
+              id="header-profile-btn"
+              type="button"
+              onClick={onOpenProfile}
+              className="relative w-9 h-9 rounded-2xl overflow-hidden ring-2 ring-[var(--primary)]/30 hover:ring-[var(--primary)] transition-all cursor-pointer shadow-2xs group flex items-center justify-center bg-[var(--primary)]/10"
+              title={`View Profile (${userName})`}
+            >
+              {userPhoto ? (
+                <img
+                  src={userPhoto}
+                  alt={userName}
+                  className="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                  onError={(e) => {
+                    (e.target as HTMLElement).style.display = 'none';
+                  }}
+                />
+              ) : (
+                <User className="w-4 h-4 text-[var(--primary)]" />
+              )}
+            </button>
 
             {/* Settings button */}
             <button

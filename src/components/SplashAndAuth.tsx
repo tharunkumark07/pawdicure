@@ -109,12 +109,13 @@ export function SplashAndAuth({ onComplete }: SplashAndAuthProps) {
     setErrorMessage('');
     setResetSuccessMessage('');
 
-    if (!email.trim()) {
+    const cleanEmail = email.trim();
+    if (!cleanEmail) {
       setErrorMessage('Please enter your email address.');
       return;
     }
-    if (!isValidEmail(email)) {
-      setErrorMessage('Please enter a valid email address.');
+    if (!isValidEmail(cleanEmail)) {
+      setErrorMessage('Please enter a valid email address (e.g. name@example.com).');
       return;
     }
     if (!password) {
@@ -124,13 +125,15 @@ export function SplashAndAuth({ onComplete }: SplashAndAuthProps) {
 
     setIsSubmitting(true);
     try {
-      const res = await loginUserWithFirebase(email.trim(), password);
+      const res = await loginUserWithFirebase(cleanEmail, password);
       if (res.success) {
         onComplete();
       } else if (res.error) {
+        setPassword('');
         setErrorMessage(res.error);
       }
     } catch (err: any) {
+      setPassword('');
       setErrorMessage(err?.message || 'Failed to sign in. Please check your credentials.');
     } finally {
       setIsSubmitting(false);
@@ -142,12 +145,15 @@ export function SplashAndAuth({ onComplete }: SplashAndAuthProps) {
     setErrorMessage('');
     setResetSuccessMessage('');
 
-    if (!fullName.trim()) {
-      setErrorMessage('Please enter your full name.');
+    const cleanName = fullName.trim();
+    const cleanEmail = email.trim();
+
+    if (!cleanName || cleanName.length < 2) {
+      setErrorMessage('Please enter your full name (at least 2 characters).');
       return;
     }
-    if (!email.trim() || !isValidEmail(email)) {
-      setErrorMessage('Please enter a valid email address.');
+    if (!cleanEmail || !isValidEmail(cleanEmail)) {
+      setErrorMessage('Please enter a valid email address (e.g. name@example.com).');
       return;
     }
     if (!password || password.length < 6) {
@@ -155,18 +161,18 @@ export function SplashAndAuth({ onComplete }: SplashAndAuthProps) {
       return;
     }
     if (password !== confirmPassword) {
-      setErrorMessage('Passwords do not match. Please verify your password.');
+      setErrorMessage('Passwords do not match. Please verify both password fields.');
       return;
     }
 
     setIsSubmitting(true);
     try {
       const res = await signupUserWithFirebase(
-        email.trim(),
+        cleanEmail,
         password,
-        fullName.trim(),
+        cleanName,
         {
-          preferredName: preferredName.trim() || fullName.trim(),
+          preferredName: preferredName.trim() || cleanName,
           phone: phone.trim(),
         }
       );
@@ -174,9 +180,13 @@ export function SplashAndAuth({ onComplete }: SplashAndAuthProps) {
         // Direct new accounts to Onboarding flow
         navigate('/onboarding');
       } else if (res.error) {
+        setPassword('');
+        setConfirmPassword('');
         setErrorMessage(res.error);
       }
     } catch (err: any) {
+      setPassword('');
+      setConfirmPassword('');
       setErrorMessage(err?.message || 'Account creation failed. Please try again.');
     } finally {
       setIsSubmitting(false);
@@ -188,14 +198,15 @@ export function SplashAndAuth({ onComplete }: SplashAndAuthProps) {
     setErrorMessage('');
     setResetSuccessMessage('');
 
-    if (!email.trim() || !isValidEmail(email)) {
+    const cleanEmail = email.trim();
+    if (!cleanEmail || !isValidEmail(cleanEmail)) {
       setErrorMessage('Please enter a valid email address to receive reset instructions.');
       return;
     }
 
     setIsSubmitting(true);
     try {
-      const res = await sendPasswordReset(email.trim());
+      const res = await sendPasswordReset(cleanEmail);
       if (res.success) {
         setResetSuccessMessage(res.message);
       } else {
@@ -301,12 +312,69 @@ export function SplashAndAuth({ onComplete }: SplashAndAuthProps) {
 
             {/* Error & Success Messages */}
             {errorMessage && (
-              <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-rose-900 text-xs space-y-2.5 animate-in fade-in">
+              <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-900 text-xs space-y-3 animate-in fade-in">
                 <div className="flex items-start gap-2.5">
                   <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
                   <div className="flex-1 font-medium leading-relaxed">{errorMessage}</div>
                 </div>
-                {(errorMessage.includes('disabled') || errorMessage.includes('Google') || errorMessage.includes('operation-not-allowed')) && (
+
+                {/* Direct quick action if unauthorized domain */}
+                {(errorMessage.toLowerCase().includes('unauthorized') || errorMessage.toLowerCase().includes('authorized domain') || errorMessage.toLowerCase().includes('domain')) && (
+                  <div className="pt-2 border-t border-rose-200/80 flex flex-col gap-2">
+                    <div className="p-2.5 rounded-xl bg-amber-50/80 border border-amber-200/70 text-[11px] text-amber-900 leading-snug space-y-1">
+                      <div className="font-bold flex items-center gap-1.5 text-amber-950">
+                        <span>💡 How to fix in 10 seconds:</span>
+                      </div>
+                      <ol className="list-decimal pl-4 space-y-0.5 text-[10.5px]">
+                        <li>Click <strong>Copy Current Domain</strong> below</li>
+                        <li>Open Firebase Console → <strong>Authentication</strong> → <strong>Settings</strong> tab</li>
+                        <li>Under <strong>Authorized domains</strong>, click <strong>Add domain</strong> & paste</li>
+                      </ol>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const domain = window.location.hostname;
+                          navigator.clipboard?.writeText(domain);
+                          showToast(`Copied domain: ${domain}`, 'success', '📋');
+                        }}
+                        className="w-full py-2.5 px-3 rounded-xl bg-white hover:bg-slate-50 text-slate-800 font-bold text-xs border border-slate-300 shadow-2xs transition flex items-center justify-center gap-1.5 cursor-pointer"
+                      >
+                        <span>📋 Copy Domain ({typeof window !== 'undefined' ? window.location.hostname : 'domain'})</span>
+                      </button>
+
+                      <a
+                        href="https://console.firebase.google.com/project/petmamageapp/authentication/settings"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="w-full py-2.5 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs shadow-2xs transition flex items-center justify-center gap-1.5 cursor-pointer text-center"
+                      >
+                        <span>⚙️ Firebase Auth Settings ↗</span>
+                      </a>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        setIsSubmitting(true);
+                        try {
+                          const res = await loginUserAnonymously();
+                          if (res.success) onComplete();
+                        } finally {
+                          setIsSubmitting(false);
+                        }
+                      }}
+                      className="w-full py-2.5 px-3 rounded-xl bg-[#ff6b4a] hover:bg-[#e05638] text-white font-bold text-xs shadow-2xs transition flex items-center justify-center gap-2 cursor-pointer"
+                    >
+                      <span>🚀 Continue Right Now (Guest Sandbox Mode)</span>
+                    </button>
+                  </div>
+                )}
+
+                {/* Other sign-in alternatives */}
+                {(errorMessage.includes('disabled') || errorMessage.includes('operation-not-allowed')) && (
                   <div className="pt-2 border-t border-rose-200/80 flex flex-col gap-2">
                     <button
                       type="button"

@@ -6,8 +6,10 @@ import { PetActivityTimeline } from '../components/PetActivityTimeline';
 import { TodaysRoutineWidget } from '../components/routine/TodaysRoutineWidget';
 import { LogActivityModal } from '../components/LogActivityModal';
 import { DeleteActivityModal } from '../components/DeleteActivityModal';
+import { PetPhotoUploadModal } from '../components/PetPhotoUploadModal';
 import { getTimeAwareGreeting, getUserLocalDate } from '../lib/timeUtils';
 import { useApp } from '../context/AppContext';
+import { safeStorage } from '../lib/safeStorage';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   Utensils,
@@ -36,6 +38,7 @@ import {
   PawPrint,
   Dog,
   Cat,
+  Compass,
 } from 'lucide-react';
 
 interface HomeViewProps {
@@ -73,6 +76,8 @@ export function HomeView({
     deletePetActivity,
     userProfile,
     setIsAddPetOpen,
+    restartTutorial,
+    addXp,
   } = useApp();
   const [completedAnimationId, setCompletedAnimationId] = useState<string | null>(null);
 
@@ -80,6 +85,10 @@ export function HomeView({
   const [isLogModalOpen, setIsLogModalOpen] = useState(false);
   const [editingActivity, setEditingActivity] = useState<PetActivityRecord | null>(null);
   const [deletingActivity, setDeletingActivity] = useState<PetActivityRecord | null>(null);
+  const [isPhotoUploadOpen, setIsPhotoUploadOpen] = useState(false);
+  const [hasClaimedWelcome, setHasClaimedWelcome] = useState<boolean>(
+    () => safeStorage.getItem('pawdicure_welcome_claimed') === 'true'
+  );
 
   const userDisplayName =
     userProfile?.preferredName?.split(' ')[0] ||
@@ -290,7 +299,7 @@ export function HomeView({
               <span>
                 {isCheckedInToday
                   ? `${streakDays}d Streak Active`
-                  : 'Claim Check-In (+20 XP)'}
+                  : 'Claim Check-In (+15 Pts)'}
               </span>
             </button>
           </div>
@@ -337,6 +346,153 @@ export function HomeView({
           </div>
         )}
       </div>
+
+      {/* ================================================== */}
+      {/* NEW PET PARENT SETUP CHECKLIST WIDGET               */}
+      {/* ================================================== */}
+      {(() => {
+        const hasPhoto = Boolean(pet.avatarUrl && pet.avatarUrl.trim() !== '');
+        const hasActivity = Boolean((pet.mealsToday && pet.mealsToday > 0) || (pet.stepsToday && pet.stepsToday > 0) || activities.length > 0);
+        const hasRoutine = Boolean((householdData.routineTasks && householdData.routineTasks.length > 0) || (tasks && tasks.length > 0));
+        const completedCount = (hasPhoto ? 1 : 0) + (hasActivity ? 1 : 0) + (hasRoutine ? 1 : 0) + (hasClaimedWelcome ? 1 : 0);
+        const totalSteps = 4;
+
+        return (
+          <div className="rounded-3xl bg-[var(--card-bg)] border border-[var(--card-border)] p-5 shadow-sm space-y-4 relative overflow-hidden">
+            <div className="flex items-center justify-between flex-wrap gap-2">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-2xl bg-[var(--primary)]/10 text-[var(--primary)] flex items-center justify-center font-bold shrink-0">
+                  <Sparkles className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="font-heading font-black text-sm sm:text-base text-[var(--text)]">
+                    Pet Parent Setup Guide
+                  </h3>
+                  <p className="text-xs text-[var(--text-muted)]">
+                    Complete setup steps to unlock rewards & care score badges
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={restartTutorial}
+                className="px-3.5 py-2 rounded-2xl bg-[var(--primary)] text-white text-xs font-bold hover:bg-[var(--primary-hover)] transition flex items-center gap-1.5 cursor-pointer shadow-xs active:scale-95"
+              >
+                <Compass className="w-4 h-4" />
+                <span>Start Interactive Tour 🚀</span>
+              </button>
+            </div>
+
+            {/* Progress bar */}
+            <div className="space-y-1.5">
+              <div className="flex justify-between text-xs font-bold text-[var(--text-muted)]">
+                <span>Setup Progress</span>
+                <span className="text-[var(--primary)]">{completedCount} / {totalSteps} Completed</span>
+              </div>
+              <div className="w-full h-2 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+                <div
+                  className="h-full bg-[var(--primary)] rounded-full transition-all duration-500"
+                  style={{ width: `${(completedCount / totalSteps) * 100}%` }}
+                />
+              </div>
+            </div>
+
+            {/* Checklist items */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+              {/* Step 1: Upload Photo */}
+              <div className="p-3 rounded-2xl bg-[var(--background)] border border-[var(--card-border)] flex items-center justify-between">
+                <div className="flex items-center gap-2.5">
+                  <div className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${hasPhoto ? 'bg-emerald-500 text-white' : 'bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300'}`}>
+                    {hasPhoto ? <Check className="w-3.5 h-3.5 stroke-[3]" /> : '1'}
+                  </div>
+                  <span className="text-xs font-bold text-[var(--text)]">Add Pet Profile Image</span>
+                </div>
+                {!hasPhoto ? (
+                  <button
+                    type="button"
+                    onClick={() => setIsPhotoUploadOpen(true)}
+                    className="text-[11px] font-extrabold text-[var(--primary)] hover:underline cursor-pointer"
+                  >
+                    + Add Image
+                  </button>
+                ) : (
+                  <span className="text-[10px] font-bold text-emerald-600">Done</span>
+                )}
+              </div>
+
+              {/* Step 2: Log Activity */}
+              <div className="p-3 rounded-2xl bg-[var(--background)] border border-[var(--card-border)] flex items-center justify-between">
+                <div className="flex items-center gap-2.5">
+                  <div className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${hasActivity ? 'bg-emerald-500 text-white' : 'bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300'}`}>
+                    {hasActivity ? <Check className="w-3.5 h-3.5 stroke-[3]" /> : '2'}
+                  </div>
+                  <span className="text-xs font-bold text-[var(--text)]">Log First Meal or Walk</span>
+                </div>
+                {!hasActivity ? (
+                  <button
+                    type="button"
+                    onClick={() => setIsLogModalOpen(true)}
+                    className="text-[11px] font-extrabold text-[var(--primary)] hover:underline cursor-pointer"
+                  >
+                    + Log
+                  </button>
+                ) : (
+                  <span className="text-[10px] font-bold text-emerald-600">Done</span>
+                )}
+              </div>
+
+              {/* Step 3: Set Routine */}
+              <div className="p-3 rounded-2xl bg-[var(--background)] border border-[var(--card-border)] flex items-center justify-between">
+                <div className="flex items-center gap-2.5">
+                  <div className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${hasRoutine ? 'bg-emerald-500 text-white' : 'bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300'}`}>
+                    {hasRoutine ? <Check className="w-3.5 h-3.5 stroke-[3]" /> : '3'}
+                  </div>
+                  <span className="text-xs font-bold text-[var(--text)]">Set Daily Care Routine</span>
+                </div>
+                {!hasRoutine ? (
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('routines')}
+                    className="text-[11px] font-extrabold text-[var(--primary)] hover:underline cursor-pointer"
+                  >
+                    + Setup
+                  </button>
+                ) : (
+                  <span className="text-[10px] font-bold text-emerald-600">Done</span>
+                )}
+              </div>
+
+              {/* Step 4: Claim Welcome Bonus */}
+              <div className="p-3 rounded-2xl bg-[var(--background)] border border-[var(--card-border)] flex items-center justify-between">
+                <div className="flex items-center gap-2.5">
+                  <div className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${hasClaimedWelcome ? 'bg-emerald-500 text-white' : 'bg-amber-500 text-white animate-pulse'}`}>
+                    {hasClaimedWelcome ? <Check className="w-3.5 h-3.5 stroke-[3]" /> : '🎁'}
+                  </div>
+                  <span className="text-xs font-bold text-[var(--text)]">Claim Welcome Bonus</span>
+                </div>
+                {!hasClaimedWelcome ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      addXp(100);
+                      triggerConfetti();
+                      safeStorage.setItem('pawdicure_welcome_claimed', 'true');
+                      setHasClaimedWelcome(true);
+                      showToast('Claimed +100 PawPoints Welcome Bonus! 🪙', 'success', '✨');
+                    }}
+                    className="px-2.5 py-1 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-[11px] font-extrabold shadow-2xs transition active:scale-95 cursor-pointer"
+                  >
+                    Claim 100 XP
+                  </button>
+                ) : (
+                  <span className="text-[10px] font-bold text-emerald-600">Claimed!</span>
+                )}
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* ================================================== */}
       {/* MAIN RESPONSIVE GRID (Desktop 12-col / Mobile 1-col) */}
@@ -854,6 +1010,13 @@ export function HomeView({
             setDeletingActivity(null);
           }
         }}
+      />
+
+      {/* Pet Photo Upload Modal */}
+      <PetPhotoUploadModal
+        isOpen={isPhotoUploadOpen}
+        onClose={() => setIsPhotoUploadOpen(false)}
+        currentPet={pet}
       />
     </div>
   );

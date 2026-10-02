@@ -16,6 +16,13 @@ import {
   Flame,
   Scissors,
   CheckCircle2,
+  Bone,
+  Shield,
+  Footprints,
+  Utensils,
+  Stethoscope,
+  Activity,
+  Crown,
 } from 'lucide-react';
 
 interface BondViewProps {
@@ -37,6 +44,54 @@ export function BondView({
   const nextXp = pet.nextLevelXp || 1000;
   const progressRatio = Math.min(1, Math.max(0, currentXp / nextXp));
   const strokeDashoffset = 251.32 * (1 - progressRatio);
+
+  // Dynamic vector icon map for achievements
+  const getAchievementVectorIcon = (category?: string, title?: string, isUnlocked: boolean = true) => {
+    const cat = (category || '').toLowerCase();
+    const t = (title || '').toLowerCase();
+
+    if (cat.includes('nutrition') || t.includes('nourish') || t.includes('feed') || t.includes('food') || t.includes('meal')) {
+      return {
+        icon: <Bone className={`w-5 h-5 sm:w-6 sm:h-6 ${isUnlocked ? 'text-amber-500' : 'text-slate-400'}`} />,
+        bgUnlocked: 'bg-amber-50 border-amber-300 ring-2 ring-amber-400/20 text-amber-600',
+        badgeBg: 'bg-amber-500'
+      };
+    }
+    if (cat.includes('health') || cat.includes('clinical') || t.includes('sentinel') || t.includes('vaccine') || t.includes('doctor')) {
+      return {
+        icon: <Shield className={`w-5 h-5 sm:w-6 sm:h-6 ${isUnlocked ? 'text-emerald-500' : 'text-slate-400'}`} />,
+        bgUnlocked: 'bg-emerald-50 border-emerald-300 ring-2 ring-emerald-400/20 text-emerald-600',
+        badgeBg: 'bg-emerald-500'
+      };
+    }
+    if (cat.includes('bonding') || cat.includes('consistency') || t.includes('streak') || t.includes('memory') || t.includes('heart')) {
+      return {
+        icon: <Heart className={`w-5 h-5 sm:w-6 sm:h-6 ${isUnlocked ? 'text-rose-500 fill-rose-500/20' : 'text-slate-400'}`} />,
+        bgUnlocked: 'bg-rose-50 border-rose-300 ring-2 ring-rose-400/20 text-rose-600',
+        badgeBg: 'bg-rose-500'
+      };
+    }
+    if (cat.includes('agility') || cat.includes('outdoor') || t.includes('trail') || t.includes('walk') || t.includes('hike')) {
+      return {
+        icon: <Footprints className={`w-5 h-5 sm:w-6 sm:h-6 ${isUnlocked ? 'text-purple-500' : 'text-slate-400'}`} />,
+        bgUnlocked: 'bg-purple-50 border-purple-300 ring-2 ring-purple-400/20 text-purple-600',
+        badgeBg: 'bg-purple-500'
+      };
+    }
+    if (cat.includes('intelligence') || t.includes('communicator') || t.includes('trick') || t.includes('ai')) {
+      return {
+        icon: <Sparkles className={`w-5 h-5 sm:w-6 sm:h-6 ${isUnlocked ? 'text-sky-500 fill-sky-500/20' : 'text-slate-400'}`} />,
+        bgUnlocked: 'bg-sky-50 border-sky-300 ring-2 ring-sky-400/20 text-sky-600',
+        badgeBg: 'bg-sky-500'
+      };
+    }
+
+    return {
+      icon: <Award className={`w-5 h-5 sm:w-6 sm:h-6 ${isUnlocked ? 'text-indigo-500' : 'text-slate-400'}`} />,
+      bgUnlocked: 'bg-indigo-50 border-indigo-300 ring-2 ring-indigo-400/20 text-indigo-600',
+      badgeBg: 'bg-indigo-500'
+    };
+  };
 
   return (
     <div className="flex flex-col w-full pb-8 space-y-5 animate-in fade-in duration-200">
@@ -153,11 +208,41 @@ export function BondView({
 
             {(() => {
               const milestonesList = [
-                { lvl: 1, label: 'Lvl 1' },
-                { lvl: 5, label: 'Lvl 5' },
-                { lvl: 12, label: 'Lvl 12' },
-                { lvl: 20, label: 'Lvl 20' },
-                { lvl: 30, label: 'Lvl 30' },
+                {
+                  lvl: 1,
+                  label: 'Lvl 1',
+                  title: 'First Spark',
+                  img: 'https://images.unsplash.com/photo-1548767797-d8c844163c4c?auto=format&fit=crop&w=150&q=80',
+                  fallbackEmoji: '🐾',
+                },
+                {
+                  lvl: 5,
+                  label: 'Lvl 5',
+                  title: 'Trusted Companion',
+                  img: 'https://images.unsplash.com/photo-1537151625747-768eb6cf92b2?auto=format&fit=crop&w=150&q=80',
+                  fallbackEmoji: '🐶',
+                },
+                {
+                  lvl: 12,
+                  label: 'Lvl 12',
+                  title: 'Pack Alpha',
+                  img: 'https://images.unsplash.com/photo-1561037404-61cd46aa615b?auto=format&fit=crop&w=150&q=80',
+                  fallbackEmoji: '👑',
+                },
+                {
+                  lvl: 20,
+                  label: 'Lvl 20',
+                  title: 'Soulbound',
+                  img: 'https://images.unsplash.com/photo-1517849845537-4d257902454a?auto=format&fit=crop&w=150&q=80',
+                  fallbackEmoji: '💖',
+                },
+                {
+                  lvl: 30,
+                  label: 'Lvl 30',
+                  title: 'Eternal Legend',
+                  img: 'https://images.unsplash.com/photo-1583511655857-d19b40a7a54e?auto=format&fit=crop&w=150&q=80',
+                  fallbackEmoji: '✨',
+                },
               ];
 
               const activeLvl = pet.level || 1;
@@ -178,23 +263,36 @@ export function BondView({
                     const isUnlocked = activeLvl >= m.lvl;
                     const isActive = activeLvl === m.lvl;
 
+                    const getMilestoneIcon = (lvl: number) => {
+                      if (lvl === 1) return <Sparkles className="w-4 h-4 text-amber-500 fill-amber-500/20" />;
+                      if (lvl === 5) return <Bone className="w-4 h-4 text-orange-500" />;
+                      if (lvl === 12) return <Award className="w-4 h-4 text-indigo-500" />;
+                      if (lvl === 20) return <Heart className="w-4 h-4 text-rose-500 fill-rose-500/20" />;
+                      return <Shield className="w-4 h-4 text-emerald-500" />;
+                    };
+
                     return (
-                      <div key={m.lvl} className="relative z-10 flex flex-col items-center">
+                      <div key={m.lvl} className="relative z-10 flex flex-col items-center group cursor-pointer" title={`${m.title} (${m.label})`}>
                         {isUnlocked ? (
-                          <div className={`w-6.5 h-6.5 rounded-full text-white flex items-center justify-center shadow-xs text-[10px] font-bold transition-all ${
-                            isActive 
-                              ? 'bg-[var(--primary)] ring-4 ring-[var(--primary)]/20 scale-110 font-black' 
-                              : 'bg-[var(--primary)]'
-                          }`}>
-                            <Check className="w-3.5 h-3.5" />
+                          <div
+                            className={`relative w-8 h-8 rounded-full flex items-center justify-center bg-white dark:bg-slate-900 border-2 shadow-xs transition-transform duration-300 ${
+                              isActive
+                                ? 'border-[var(--primary)] ring-4 ring-[var(--primary)]/30 scale-110 shadow-md'
+                                : 'border-[var(--primary)]/80'
+                            }`}
+                          >
+                            {getMilestoneIcon(m.lvl)}
+                            <div className="absolute -bottom-0.5 -right-0.5 w-3 h-3 bg-emerald-500 rounded-full flex items-center justify-center border border-white">
+                              <Check className="w-2 h-2 text-white stroke-[3]" />
+                            </div>
                           </div>
                         ) : (
-                          <div className="w-6 h-6 rounded-full bg-slate-200 text-slate-500 flex items-center justify-center text-[11px]">
-                            <Lock className="w-3 h-3" />
+                          <div className="w-7 h-7 rounded-full bg-slate-200 dark:bg-slate-800 text-slate-500 flex items-center justify-center border border-slate-300 dark:border-slate-700">
+                            <Lock className="w-3 h-3 text-slate-400" />
                           </div>
                         )}
                         <span className={`text-[10px] mt-1 font-semibold ${
-                          isActive ? 'text-[var(--primary)] font-black' : isUnlocked ? 'text-slate-700' : 'text-slate-400'
+                          isActive ? 'text-[var(--primary)] font-black' : isUnlocked ? 'text-[var(--text)] font-bold' : 'text-[var(--text-muted)]'
                         }`}>
                           {m.label}
                         </span>
@@ -368,28 +466,63 @@ export function BondView({
           <span className="text-xs text-[var(--primary)] font-bold">6 / 24</span>
         </div>
 
-        <div className="grid grid-cols-3 gap-2.5">
-          {TROPHIES_LIST.map((trophy) => (
-            <div
-              key={trophy.id}
-              className="flex flex-col items-center text-center p-3 rounded-2xl bg-white shadow-xs border border-slate-100"
-            >
-              <div className="w-11 h-11 rounded-full bg-[var(--primary)]/10 border border-[var(--primary)]/20 flex items-center justify-center text-[var(--primary)] shadow-xs mb-1.5 font-bold">
-                {trophy.id === 't1' && <Sun className="w-5 h-5 text-amber-500" />}
-                {trophy.id === 't2' && <ShieldCheck className="w-5 h-5 text-emerald-600" />}
-                {trophy.id === 't3' && <Droplet className="w-5 h-5 text-blue-500" />}
-                {trophy.id === 't4' && <Heart className="w-5 h-5 text-rose-500 fill-rose-500" />}
-                {trophy.id === 't5' && <Flame className="w-5 h-5 text-orange-500 fill-orange-500" />}
-                {trophy.id === 't6' && <Scissors className="w-5 h-5 text-slate-600" />}
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-3">
+          {TROPHIES_LIST.map((trophy) => {
+            const isUnlocked = trophy.unlocked !== false;
+            const vectorMeta = getAchievementVectorIcon(trophy.category, trophy.title, isUnlocked);
+
+            return (
+              <div
+                key={trophy.id}
+                className={`flex flex-col items-center text-center p-3 rounded-2xl bg-[var(--card-bg)] border transition-all group relative overflow-hidden ${
+                  isUnlocked
+                    ? 'border-[var(--card-border)] hover:border-[var(--primary)]/40 hover:shadow-sm'
+                    : 'border-slate-200/80 dark:border-slate-800 opacity-60 bg-slate-50/50'
+                }`}
+              >
+                {/* Round Achievement Space with Dynamic Vector Icon */}
+                <div
+                  className={`relative w-14 h-14 rounded-full flex items-center justify-center transition-transform duration-300 group-hover:scale-105 mb-2 shadow-xs ${
+                    isUnlocked
+                      ? vectorMeta.bgUnlocked
+                      : 'bg-slate-100 dark:bg-slate-800 border-2 border-slate-200 dark:border-slate-700'
+                  }`}
+                >
+                  {vectorMeta.icon}
+
+                  {/* Corner Status Indicator Badge */}
+                  <div
+                    className={`absolute bottom-0 right-0 w-4.5 h-4.5 rounded-full flex items-center justify-center border-2 border-white dark:border-slate-900 shadow-xs ${
+                      isUnlocked ? vectorMeta.badgeBg : 'bg-slate-500'
+                    }`}
+                  >
+                    {isUnlocked ? (
+                      <Check className="w-2.5 h-2.5 text-white stroke-[3]" />
+                    ) : (
+                      <Lock className="w-2 h-2 text-white" />
+                    )}
+                  </div>
+                </div>
+
+                <span className="text-xs font-heading font-black text-[var(--text)] truncate w-full">
+                  {trophy.title}
+                </span>
+                <span className="text-[10px] font-medium text-[var(--text-muted)] mt-0.5 line-clamp-2">
+                  {trophy.subtitle}
+                </span>
+
+                <span
+                  className={`mt-1.5 text-[9px] font-extrabold uppercase px-2 py-0.5 rounded-full ${
+                    isUnlocked
+                      ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20'
+                      : 'bg-slate-100 dark:bg-slate-800 text-slate-500'
+                  }`}
+                >
+                  {isUnlocked ? 'Unlocked' : 'Locked'}
+                </span>
               </div>
-              <span className="text-xs text-slate-900 font-bold truncate w-full">
-                {trophy.title}
-              </span>
-              <span className="text-[10px] text-slate-400 mt-0.5">
-                {trophy.subtitle}
-              </span>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </section>
     </div>

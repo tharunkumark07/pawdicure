@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { Reminder } from '../types';
 import { AddReminderModal } from '../components/AddReminderModal';
+import { EmptyState } from '../components/ui/EmptyState';
 
 export function RemindersView() {
   const {
@@ -128,22 +129,13 @@ export function RemindersView() {
       {/* Reminders List */}
       <div className="space-y-2.5">
         {filtered.length === 0 ? (
-          <div className="bg-[var(--card-bg)] p-8 rounded-3xl border border-dashed border-[var(--card-border)] text-center space-y-2">
-            <span className="text-3xl">🔔</span>
-            <h3 className="font-heading font-bold text-sm text-[var(--text)]">
-              No reminders in this view
-            </h3>
-            <p className="text-xs text-[var(--text-muted)] max-w-xs mx-auto">
-              Stay ahead of feeding times, medication schedules, and wellness routines.
-            </p>
-            <button
-              type="button"
-              onClick={() => setIsAddReminderOpen(true)}
-              className="mt-2 px-4 py-2 rounded-xl bg-[var(--primary)] text-white text-xs font-bold"
-            >
-              + Create First Reminder
-            </button>
-          </div>
+          <EmptyState
+            icon={Bell}
+            title="No reminders in this view"
+            description="Stay ahead of feeding times, medication schedules, and wellness routines."
+            actionLabel="+ Create First Reminder"
+            onAction={() => setIsAddReminderOpen(true)}
+          />
         ) : (
           filtered.map((rem) => (
             <div

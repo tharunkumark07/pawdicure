@@ -47,6 +47,7 @@ import { WishlistView } from './pages/WishlistView';
 import { PetProfileView } from './pages/PetProfileView';
 import { NotificationsView } from './pages/NotificationsView';
 import { SettingsView } from './pages/SettingsView';
+import { ProfileView } from './pages/ProfileView';
 import { OnboardingView } from './pages/OnboardingView';
 import { BadgesView } from './pages/BadgesView';
 import { VaccinePassportView } from './pages/VaccinePassportView';
@@ -70,6 +71,7 @@ import {
 function AppContent() {
   const {
     householdData,
+    userProfile,
     activePet,
     currentRoute,
     routeParams,
@@ -78,6 +80,7 @@ function AppContent() {
     isOnline,
     toasts,
     showToast,
+    removeToast,
     triggerConfetti,
     setActivePetId,
     addPet,
@@ -137,18 +140,38 @@ function AppContent() {
   useEffect(() => {
     // Re-orchestrate flow: After AUTH, decide next stage
     if (launchStage === 'AUTH' && isAuthenticated) {
-      if (!onboardingCompleted) {
+      const isCompleted = onboardingCompleted || safeStorage.getItem('pawdicure_onboarding_completed') === 'true' || currentUser?.isAnonymous;
+      if (!isCompleted) {
         setLaunchStage('ONBOARDING_PET');
+      } else if (isVisible) {
+        setLaunchStage('TUTORIAL');
       } else {
-        setLaunchStage('APP');
+        const hasSeenBuddy = safeStorage.getItem('hasSeenBuddyWelcome');
+        if (!hasSeenBuddy) {
+          setLaunchStage('BUDDY_INTRO');
+        } else {
+          setLaunchStage('APP');
+        }
       }
     }
     
-    // Auto-transition to APP if tutorial is skipped or finished
+    // Auto-transition to APP if tutorial is skipped or finished, or TUTORIAL if visible
     if (launchStage === 'TUTORIAL' && !isVisible) {
       setLaunchStage('APP');
+    } else if (launchStage === 'APP' && isVisible) {
+      setLaunchStage('TUTORIAL');
     }
-  }, [launchStage, isAuthenticated, onboardingCompleted, isVisible]);
+  }, [launchStage, isAuthenticated, onboardingCompleted, isVisible, currentUser]);
+
+  // Listen for global restart tutorial events
+  useEffect(() => {
+    const handleRestart = () => {
+      restartGuide();
+      setLaunchStage('TUTORIAL');
+    };
+    window.addEventListener('pawdicure_restart_tutorial', handleRestart);
+    return () => window.removeEventListener('pawdicure_restart_tutorial', handleRestart);
+  }, [restartGuide]);
 
   // One-time login / entrance animation state
   const [showSplashAndAuth, setShowSplashAndAuth] = useState<boolean>(false);
@@ -168,37 +191,24 @@ function AppContent() {
   useEffect(() => {
     if (authLoading) return;
 
+    const isCompleted = onboardingCompleted || safeStorage.getItem('pawdicure_onboarding_completed') === 'true' || currentUser?.isAnonymous;
+
     if (!isAuthenticated || !currentUser) {
       if (currentRoute !== '/auth') {
         navigate('/auth', { replace: true });
       }
-    } else if (!onboardingCompleted && !currentUser.isAnonymous) {
+    } else if (!isCompleted) {
       if (currentRoute !== '/onboarding') {
         navigate('/onboarding', { replace: true });
       }
-    } else if (isAuthenticated && (onboardingCompleted || currentUser.isAnonymous)) {
+    } else if (isAuthenticated && isCompleted) {
       if (currentRoute === '/auth' || currentRoute === '/onboarding') {
         navigate('/home', { replace: true });
       }
     }
   }, [isAuthenticated, onboardingCompleted, authLoading, currentRoute, currentUser]);
 
-  // Page Transition Skeleton State for UI stability during navigation
-  const [isPageTransitioning, setIsPageTransitioning] = useState(false);
-  const [activeViewRoute, setActiveViewRoute] = useState(currentRoute);
-
-  useEffect(() => {
-    if (currentRoute !== activeViewRoute) {
-      setIsPageTransitioning(true);
-      const timer = setTimeout(() => {
-        setActiveViewRoute(currentRoute);
-        setIsPageTransitioning(false);
-      }, 220);
-      return () => clearTimeout(timer);
-    }
-  }, [currentRoute, activeViewRoute]);
-
-  // Derive current active bottom tab from currentRoute
+  // Smooth route transition without artificial skeleton delay
   const getActiveTab = (): NavTab => {
     if (currentRoute === '/feed') return 'feed';
     if (currentRoute === '/biometry' || currentRoute === '/health/biometry') return 'biometry';
@@ -533,6 +543,10 @@ function AppContent() {
       return <SettingsView />;
     }
 
+    if (currentRoute === '/profile' || currentRoute === '/user-profile') {
+      return <ProfileView />;
+    }
+
     if (currentRoute === '/onboarding') {
       return <OnboardingView initialStep={1} />;
     }
@@ -607,7 +621,16 @@ function AppContent() {
       {launchStage === 'ENTRY' && <WelcomeAnimation onComplete={() => setLaunchStage('AUTH')} />}
       {launchStage === 'AUTH' && (
         <SplashAndAuth onComplete={() => {
-          // SplashAndAuth handles Auth, now AppContext auth effect will trigger the transition logic in useEffect above
+          if (!onboardingCompleted && !currentUser?.isAnonymous) {
+            setLaunchStage('ONBOARDING_PET');
+          } else {
+            const hasSeenBuddy = safeStorage.getItem('hasSeenBuddyWelcome');
+            if (!hasSeenBuddy) {
+              setLaunchStage('BUDDY_INTRO');
+            } else {
+              setLaunchStage('APP');
+            }
+          }
         }} />
       )}
       {launchStage === 'TUTORIAL' && isVisible && step && (
@@ -626,7 +649,13 @@ function AppContent() {
       {launchStage === 'ONBOARDING_PET' && (
         <OnboardingView initialStep={2} />
       )}
-      {launchStage === 'BUDDY_INTRO' && <BuddyIntro onComplete={() => setLaunchStage('TUTORIAL')} />}
+      {launchStage === 'BUDDY_INTRO' && (
+        <BuddyIntro
+          userName={userProfile?.preferredName || userProfile?.displayName}
+          petName={activePet.name !== 'empty' ? activePet.name : undefined}
+          onComplete={() => setLaunchStage('TUTORIAL')}
+        />
+      )}
 
       {(launchStage === 'APP' || launchStage === 'TUTORIAL') && (
         <div
@@ -646,12 +675,14 @@ function AppContent() {
                 streakDays={activePet.streakDays ?? householdData.streakDays ?? 5}
                 isSyncing={isSyncing}
                 isOnline={isOnline}
+                userPhoto={userProfile?.photoURL || userProfile?.avatar || currentUser?.photoURL || ''}
+                userName={userProfile?.preferredName || userProfile?.displayName || currentUser?.displayName || 'Pet Parent'}
                 onSelectPet={(petId) => setActivePetId(petId)}
                 onOpenAddPet={() => setIsAddPetOpen(true)}
                 onOpenEmergency={() => navigate('/emergency')}
                 onOpenSyncModal={() => setIsCloudSyncOpen(true)}
                 onOpenNotifications={() => navigate('/notifications')}
-                onOpenProfile={() => navigate('/pet-profile')}
+                onOpenProfile={() => navigate('/profile')}
                 onOpenSettings={() => setIsSettingsOpen(true)}
                 isTutorialActive={isVisible}
               />
@@ -718,24 +749,20 @@ function AppContent() {
             </div>
           )}
 
-          {/* Main Content Area with Subtle Skeleton Transition State */}
+          {/* Main Content Area with Fast & Smooth GPU-Accelerated Route Transitions */}
           <main className="relative z-10 flex-1 px-3 sm:px-4 pt-6 pb-4 flex flex-col items-center justify-start w-full min-h-[520px]">
             <div className="w-full flex flex-col items-stretch">
-              <AnimatePresence mode="wait">
-                {isPageTransitioning ? (
-                  <PAWdiCURELoading key={`loading-${currentRoute}`} route={currentRoute} fullscreen={false} />
-                ) : (
-                  <motion.div
-                    key={currentRoute}
-                    initial={{ opacity: 0, x: 10 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    exit={{ opacity: 0, x: -10 }}
-                    transition={{ type: 'spring', stiffness: 300, damping: 30, mass: 1 }}
-                    className="w-full"
-                  >
-                    {renderCurrentView()}
-                  </motion.div>
-                )}
+              <AnimatePresence mode="wait" initial={false}>
+                <motion.div
+                  key={currentRoute}
+                  initial={{ opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -6 }}
+                  transition={{ duration: 0.18, ease: [0.2, 0, 0, 1] }}
+                  className="w-full"
+                >
+                  {renderCurrentView()}
+                </motion.div>
               </AnimatePresence>
             </div>
           </main>
@@ -750,29 +777,47 @@ function AppContent() {
           )}
 
           {/* Global Toast Stack */}
-          <div className="fixed top-18 left-1/2 -translate-x-1/2 z-[200] flex flex-col items-center gap-1.5 pointer-events-none w-full max-w-[90%] sm:max-w-xs">
+          <div className="fixed top-18 left-1/2 -translate-x-1/2 z-[200] flex flex-col items-center gap-1.5 pointer-events-none w-full max-w-[92%] sm:max-w-md px-2">
             <AnimatePresence>
               {toasts.map((t) => (
                 <motion.div
                   key={t.id}
                   layout
-                  initial={{ opacity: 0, y: -20, scale: 0.9 }}
+                  initial={{ opacity: 0, y: -20, scale: 0.92 }}
                   animate={{ opacity: 1, y: 0, scale: 1 }}
-                  exit={{ opacity: 0, y: -15, scale: 0.92, transition: { duration: 0.18 } }}
-                  transition={{ type: 'spring', stiffness: 350, damping: 25 }}
+                  exit={{ opacity: 0, y: -15, scale: 0.94, transition: { duration: 0.16 } }}
+                  transition={{ type: 'spring', stiffness: 380, damping: 26 }}
                   className="pointer-events-auto w-full flex justify-center"
                 >
                   <div
-                    className={`flex items-center gap-2 px-4 py-2.5 rounded-full text-white text-xs font-semibold shadow-xl border backdrop-blur-md ${
+                    className={`flex items-center justify-between gap-3 px-4 py-2.5 rounded-full text-xs font-bold shadow-[0_12px_32px_rgba(var(--primary-rgb),0.18)] border backdrop-blur-xl transition-all ${
                       t.type === 'error'
-                        ? 'bg-red-950/95 border-red-800/50'
+                        ? 'bg-rose-50/95 text-rose-900 border-rose-200/90 shadow-rose-950/10'
                         : t.type === 'warning'
-                        ? 'bg-amber-950/95 border-amber-800/50'
-                        : 'bg-slate-900/95 border-slate-800/60'
+                        ? 'bg-amber-50/95 text-amber-900 border-amber-200/90 shadow-amber-950/10'
+                        : 'bg-[var(--card-bg)] text-[var(--text)] border-[var(--primary)]/30 shadow-[0_10px_30px_rgba(var(--primary-rgb),0.15)]'
                     }`}
                   >
-                    <span className="shrink-0">{t.icon || '✨'}</span>
-                    <span className="truncate max-w-[200px]">{t.title}</span>
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div className={`w-6 h-6 rounded-full flex items-center justify-center text-xs shrink-0 ${
+                        t.type === 'error'
+                          ? 'bg-rose-100 text-rose-600'
+                          : t.type === 'warning'
+                          ? 'bg-amber-100 text-amber-600'
+                          : 'bg-[var(--primary-light)] text-[var(--primary)]'
+                      }`}>
+                        {t.icon || '🐾'}
+                      </div>
+                      <span className="truncate max-w-[240px] sm:max-w-[320px] font-heading font-semibold tracking-tight">{t.title}</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => removeToast(t.id)}
+                      className="p-1 rounded-full text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--primary)]/10 transition shrink-0 active:scale-90 cursor-pointer"
+                      aria-label="Dismiss"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
                   </div>
                 </motion.div>
               ))}

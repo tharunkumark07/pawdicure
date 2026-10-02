@@ -549,15 +549,27 @@ async function startServer() {
       }
 
       const config: Record<string, number> = {
+        DAILY_CHECK_IN: 15,
         FEEDING: 20,
+        WATER: 10,
+        HYDRATION: 10,
         WALK: 30,
         PLAY: 25,
+        EXERCISE: 30,
         TRAINING: 25,
-        MEMORY: 50,
+        GROOMING: 20,
+        NAIL_CARE: 25,
+        BATH: 35,
+        MEDICATION: 25,
         HEALTH_CHECK: 40,
         VACCINATION: 100,
+        VET_VISIT: 75,
         COMPLETED_ROUTINE: 20,
-        OTHER_CARE_ACTIVITY: 10
+        ROUTINE_TASK: 20,
+        REMINDER: 20,
+        MEMORY: 30,
+        DAILY_QUEST: 45,
+        OTHER_CARE_ACTIVITY: 15
       };
 
       const points = config[activityType.toUpperCase()] || 10;

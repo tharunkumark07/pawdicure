@@ -35,6 +35,7 @@ export function RelationshipRoadmapView() {
       perk: 'Unlocks Daily Food Tracker & Hydration Vitals',
       xpRequired: 100,
       unlocked: currentLevel >= 1,
+      image: 'https://images.unsplash.com/photo-1548767797-d8c844163c4c?auto=format&fit=crop&w=200&q=80',
     },
     {
       level: 2,
@@ -43,6 +44,7 @@ export function RelationshipRoadmapView() {
       perk: 'Unlocks Smart Reminders & Medical Passport',
       xpRequired: 250,
       unlocked: currentLevel >= 2,
+      image: 'https://images.unsplash.com/photo-1537151625747-768eb6cf92b2?auto=format&fit=crop&w=200&q=80',
     },
     {
       level: 3,
@@ -51,6 +53,7 @@ export function RelationshipRoadmapView() {
       perk: 'Unlocks 15% Pet Store Discount + Bronze Badge',
       xpRequired: 500,
       unlocked: currentLevel >= 3,
+      image: 'https://images.unsplash.com/photo-1561037404-61cd46aa615b?auto=format&fit=crop&w=200&q=80',
     },
     {
       level: 4,
@@ -59,6 +62,7 @@ export function RelationshipRoadmapView() {
       perk: 'Unlocks Exclusive Silver Store Perks + Custom Collar Tag',
       xpRequired: 900,
       unlocked: currentLevel >= 4,
+      image: 'https://images.unsplash.com/photo-1517849845537-4d257902454a?auto=format&fit=crop&w=200&q=80',
     },
     {
       level: 5,
@@ -67,6 +71,7 @@ export function RelationshipRoadmapView() {
       perk: 'Unlocks Golden VIP Membership & Free Annual Vet Check voucher',
       xpRequired: 1500,
       unlocked: currentLevel >= 5,
+      image: 'https://images.unsplash.com/photo-1583511655857-d19b40a7a54e?auto=format&fit=crop&w=200&q=80',
     },
   ];
 
@@ -138,45 +143,72 @@ export function RelationshipRoadmapView() {
         <div className="relative pl-6 space-y-4 before:absolute before:left-2.5 before:top-3 before:bottom-3 before:w-0.5 before:bg-slate-200">
           {milestones.map((m) => (
             <div key={m.level} className="relative group">
-              {/* Dot Icon */}
+              {/* Round Space Dot Icon */}
               <div
-                className={`absolute -left-6 top-1.5 w-5 h-5 rounded-full flex items-center justify-center text-[10px] ring-4 ring-white ${
+                className={`absolute -left-6 top-1.5 w-6 h-6 rounded-full flex items-center justify-center text-[10px] ring-4 ring-white overflow-hidden shadow-xs transition-transform group-hover:scale-110 ${
                   m.unlocked
-                    ? 'bg-emerald-500 text-white shadow-md shadow-emerald-500/30'
-                    : 'bg-slate-300 text-slate-500'
+                    ? 'ring-[var(--primary)]/50 bg-[var(--primary)]'
+                    : 'bg-slate-200 text-slate-500'
                 }`}
               >
-                {m.unlocked ? <CheckCircle2 className="w-3.5 h-3.5" /> : <Lock className="w-3 h-3" />}
+                {m.unlocked ? (
+                  <img
+                    src={m.image}
+                    alt={m.title}
+                    className="w-full h-full object-cover"
+                    onError={(e) => {
+                      (e.target as HTMLElement).style.display = 'none';
+                    }}
+                  />
+                ) : (
+                  <Lock className="w-3 h-3 text-slate-400" />
+                )}
               </div>
 
               {/* Milestone Card */}
               <div
                 className={`p-4 rounded-3xl border transition-all ${
                   m.level === currentLevel
-                    ? 'bg-white border-purple-300 shadow-md ring-2 ring-purple-100'
+                    ? 'bg-white border-[var(--primary)]/40 shadow-md ring-2 ring-[var(--primary)]/10'
                     : m.unlocked
                     ? 'bg-white border-slate-100 shadow-xs'
                     : 'bg-slate-50/70 border-slate-200 opacity-70'
                 }`}
               >
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span className="text-[10px] font-bold text-slate-400 uppercase">
-                        Level {m.level}
-                      </span>
-                      <h4 className="font-heading font-bold text-xs text-slate-900">
-                        {m.title}
-                      </h4>
-                      {m.level === currentLevel && (
-                        <span className="text-[9px] font-bold text-[var(--primary)] bg-[var(--primary)]/10 px-2 py-0.2 rounded-full">
-                          Current Status
-                        </span>
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-start gap-3">
+                    {/* Round Image Badge in Card Header */}
+                    <div className="w-10 h-10 rounded-full overflow-hidden shrink-0 border border-slate-200 bg-slate-100 relative shadow-xs">
+                      <img
+                        src={m.image}
+                        alt={m.title}
+                        className={`w-full h-full object-cover ${m.unlocked ? '' : 'grayscale opacity-50'}`}
+                      />
+                      {!m.unlocked && (
+                        <div className="absolute inset-0 bg-slate-900/30 flex items-center justify-center">
+                          <Lock className="w-3.5 h-3.5 text-white" />
+                        </div>
                       )}
                     </div>
-                    <p className="text-[11px] text-slate-500 mt-1 leading-relaxed">
-                      {m.description}
-                    </p>
+
+                    <div>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="text-[10px] font-bold text-slate-400 uppercase">
+                          Level {m.level}
+                        </span>
+                        <h4 className="font-heading font-bold text-xs text-slate-900">
+                          {m.title}
+                        </h4>
+                        {m.level === currentLevel && (
+                          <span className="text-[9px] font-bold text-[var(--primary)] bg-[var(--primary)]/10 px-2 py-0.2 rounded-full">
+                            Current Status
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-[11px] text-slate-500 mt-1 leading-relaxed">
+                        {m.description}
+                      </p>
+                    </div>
                   </div>
 
                   <span className="text-[10px] font-mono font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-lg shrink-0">

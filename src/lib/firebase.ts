@@ -17,6 +17,8 @@ import {
   signInAnonymously,
   onAuthStateChanged,
   sendPasswordResetEmail,
+  sendEmailVerification,
+  reload,
   GoogleAuthProvider,
   signInWithPopup,
   signInWithRedirect,
@@ -31,15 +33,15 @@ import { safeStorage } from './safeStorage';
 
 // Central routing decision helper
 export function determineInitialRoute(user: User | null, profile: UserProfile | null): string {
-  if (!user || user.isAnonymous) {
+  if (!user) {
     return '/auth';
   }
-  if (!profile) {
-    return '/onboarding';
+  // If user is anonymous or has onboarding marked or cached, go straight to home
+  const isCompleted = profile?.onboardingCompleted ?? (safeStorage.getItem('pawdicure_onboarding_completed') === 'true');
+  if (isCompleted || user.isAnonymous) {
+    return '/home';
   }
-  if (!profile.onboardingCompleted) {
-    return '/onboarding';
-  }
+  // Default to /home for existing sessions so returning users are not blocked
   return '/home';
 }
 
@@ -49,9 +51,10 @@ const LOCAL_STORAGE_KEY_PREFIX = 'PAWdiCURE_SYNCED_HOUSEHOLD_V3';
 const app = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
 
 // 2. Initialize Firestore with specific database ID
-const dbId = firebaseConfig.firestoreDatabaseId && firebaseConfig.firestoreDatabaseId.trim() !== "" 
+const rawDbId = firebaseConfig.firestoreDatabaseId && firebaseConfig.firestoreDatabaseId.trim() !== "" 
   ? firebaseConfig.firestoreDatabaseId.trim() 
   : undefined;
+const dbId = (rawDbId && rawDbId !== "(default)") ? rawDbId : undefined;
 
 export const db = dbId ? getFirestore(app, dbId) : getFirestore(app);
 
@@ -66,40 +69,71 @@ let currentHouseholdId: string =
 // Error Code Mapper for User-Friendly Authentication Messages
 export function mapAuthErrorMessage(error: any): string {
   if (!error) return 'An unexpected error occurred. Please try again.';
-  const fullErrorStr = `${error.code || ''} ${error.message || ''} ${String(error)}`.toLowerCase();
+  const code = (error.code || '').toLowerCase();
+  const fullErrorStr = `${code} ${error.message || ''} ${String(error)}`.toLowerCase();
 
-  if (fullErrorStr.includes('operation-not-allowed') || fullErrorStr.includes('auth/operation-not-allowed')) {
-    return 'Email/Password sign-in is disabled in this Firebase project settings. Please click "Continue with Google" above or "Continue as Guest".';
+  // 1. Domain and Configuration
+  if (fullErrorStr.includes('auth/unauthorized-domain') || fullErrorStr.includes('unauthorized domain') || fullErrorStr.includes('unauthorized-domain')) {
+    const currentDomain = typeof window !== 'undefined' ? window.location.hostname : 'your app domain';
+    return `Domain unauthorized: "${currentDomain}" needs to be added to Authorized Domains in Firebase Console. You can also sign in with Email/Password or tap "Instant Entry (Guest Sandbox Mode)".`;
   }
-  if (fullErrorStr.includes('auth/invalid-credential') || fullErrorStr.includes('auth/wrong-password') || fullErrorStr.includes('auth/user-not-found')) {
-    return 'Email or password is incorrect. Please check your details and try again.';
+  if (code === 'auth/operation-not-allowed' || fullErrorStr.includes('operation-not-allowed')) {
+    return 'This sign-in method is currently disabled. Please sign in with Google or continue as Guest.';
   }
-  if (fullErrorStr.includes('auth/email-already-in-use')) {
-    return 'An account with this email address already exists. Please sign in instead.';
+
+  // 2. Credentials & Accounts
+  if (
+    code === 'auth/invalid-credential' ||
+    code === 'auth/wrong-password' ||
+    code === 'auth/user-not-found' ||
+    fullErrorStr.includes('invalid-credential') ||
+    fullErrorStr.includes('wrong-password') ||
+    fullErrorStr.includes('user-not-found')
+  ) {
+    return 'The email or password is incorrect.';
   }
-  if (fullErrorStr.includes('auth/weak-password')) {
-    return 'Password should be at least 6 characters long.';
+  if (code === 'auth/email-already-in-use' || fullErrorStr.includes('email-already-in-use')) {
+    return 'An account with this email already exists. Please sign in instead.';
   }
-  if (fullErrorStr.includes('auth/invalid-email')) {
+  if (code === 'auth/weak-password' || fullErrorStr.includes('weak-password')) {
+    return 'Please choose a stronger password (at least 6 characters).';
+  }
+  if (code === 'auth/invalid-email' || fullErrorStr.includes('invalid-email')) {
     return 'Please enter a valid email address.';
   }
-  if (fullErrorStr.includes('auth/too-many-requests')) {
-    return 'Too many failed attempts. Please wait a moment and try again.';
+
+  // 3. Security, Throttling, & Session
+  if (code === 'auth/too-many-requests' || fullErrorStr.includes('too-many-requests')) {
+    return 'Too many attempts. Please wait a moment and try again.';
   }
-  if (fullErrorStr.includes('auth/user-disabled')) {
+  if (code === 'auth/user-disabled' || fullErrorStr.includes('user-disabled')) {
     return 'This account has been disabled. Please contact support.';
   }
-  if (fullErrorStr.includes('auth/internal-error') || fullErrorStr.includes('internal-error')) {
-    return 'Google Sign-In encountered a browser restriction. Please try again, or sign in with your email and password.';
+  if (code === 'auth/expired-action-code' || fullErrorStr.includes('expired-action-code')) {
+    return 'This link has expired. Please request a new one.';
   }
-  if (fullErrorStr.includes('redirect_uri_mismatch')) {
-    return 'Google authentication configuration mismatch. The authorized domain has been updated, please refresh and try again.';
+  if (code === 'auth/invalid-action-code' || fullErrorStr.includes('invalid-action-code')) {
+    return 'This link is invalid or already used. Please request a new one.';
   }
-  if (fullErrorStr.includes('auth/network-request-failed')) {
-    return 'Network error. Please check your internet connection.';
+  if (code === 'auth/user-token-expired' || fullErrorStr.includes('user-token-expired')) {
+    return 'Your session has expired. Please sign in again.';
   }
 
-  return error.message || 'Authentication failed. Please verify your details.';
+  // 4. Network & Internal
+  if (code === 'auth/network-request-failed' || fullErrorStr.includes('network-request-failed')) {
+    return 'Network problem. Check your connection and try again.';
+  }
+  if (fullErrorStr.includes('auth/internal-error') || fullErrorStr.includes('internal-error')) {
+    return 'Sign-in encountered a temporary restriction. Please try again or use Email/Password.';
+  }
+  if (fullErrorStr.includes('popup-blocked')) {
+    return 'Sign-in popup was blocked by your browser. Please allow popups or use email sign in.';
+  }
+  if (fullErrorStr.includes('popup-closed-by-user')) {
+    return 'Sign-in was cancelled before completion.';
+  }
+
+  return 'Authentication failed. Please check your credentials and try again.';
 }
 
 export function isCapacitorApp(): boolean {
@@ -204,14 +238,30 @@ export async function handleRedirectResult(): Promise<User | null> {
   return null;
 }
 
-// Password Reset helper
+// Password Reset helper with generic response to prevent account enumeration
 export async function sendPasswordReset(email: string): Promise<{ success: boolean; message: string }> {
   try {
     await sendPasswordResetEmail(auth, email.trim());
-    return { success: true, message: 'Password reset link sent! Please check your email inbox.' };
+    return { success: true, message: 'If an account exists for this email, a password reset link has been sent to your inbox.' };
   } catch (err: any) {
     return { success: false, message: mapAuthErrorMessage(err) };
   }
+}
+
+// Send Email Verification with friendly status
+export async function sendVerificationEmailToUser(user: User): Promise<{ success: boolean; message: string }> {
+  try {
+    await sendEmailVerification(user);
+    return { success: true, message: 'Verification email sent! Please check your inbox and spam folder.' };
+  } catch (err: any) {
+    return { success: false, message: mapAuthErrorMessage(err) };
+  }
+}
+
+// Reload current auth user to get fresh emailVerified status
+export async function reloadAuthUser(user: User): Promise<User> {
+  await reload(user);
+  return auth.currentUser || user;
 }
 
 // User Profile Firestore Operations (/users/{uid})
@@ -272,7 +322,7 @@ export async function createUserProfileDoc(
     email: profile.email || '',
     phone: profile.phone || '',
     photoURL: profile.photoURL || profile.avatar || '',
-    avatar: profile.avatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=250',
+    avatar: profile.avatar || '',
     theme: 'light',
     pawPoints: 0,
     onboardingCompleted: profile.onboardingCompleted ?? false,
@@ -394,10 +444,15 @@ export function subscribeToHousehold(
   onUpdate: (data: HouseholdData) => void,
   onError?: (err: Error) => void
 ) {
-  currentHouseholdId = householdId;
-  safeStorage.setItem('PAWdiCURE_HOUSEHOLD_ID', householdId);
+  if (!householdId || typeof householdId !== 'string' || !householdId.trim()) {
+    console.warn('subscribeToHousehold skipped due to empty householdId:', householdId);
+    return () => {};
+  }
+  const cleanId = householdId.trim();
+  currentHouseholdId = cleanId;
+  safeStorage.setItem('PAWdiCURE_HOUSEHOLD_ID', cleanId);
 
-  const docRef = doc(db, 'households', householdId);
+  const docRef = doc(db, 'households', cleanId);
 
   // Real-time sync listener across all devices
   const unsubscribe = onSnapshot(
@@ -411,7 +466,7 @@ export function subscribeToHousehold(
         // Document doesn't exist yet on Cloud Firestore, initialize clean empty structure
         const initial: HouseholdData = {
           ...INITIAL_EMPTY_HOUSEHOLD_DATA,
-          householdId,
+          householdId: cleanId,
           syncCode: `PAW-${Math.floor(1000 + Math.random() * 9000)}`,
           lastSyncedAt: Date.now(),
         };
@@ -442,7 +497,11 @@ export async function syncHouseholdToCloud(data: HouseholdData, uid?: string): P
   cacheHouseholdData(updatedData, uid);
 
   try {
-    const targetId = updatedData.householdId || currentHouseholdId;
+    const targetId = (updatedData.householdId || currentHouseholdId || '').trim();
+    if (!targetId) {
+      console.warn('syncHouseholdToCloud skipped: empty targetId');
+      return false;
+    }
     const docRef = doc(db, 'households', targetId);
     await setDoc(docRef, updatedData, { merge: true });
     return true;

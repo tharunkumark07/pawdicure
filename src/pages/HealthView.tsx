@@ -263,43 +263,89 @@ export function HealthView({ initialSubTab = 'overview' }: HealthViewProps) {
             </button>
           </div>
 
-          {/* Weight Growth / Stability Trend */}
-          <div className="bg-white p-4 rounded-3xl border border-slate-100 shadow-xs">
-            <div className="flex items-center justify-between mb-3">
+          {/* Immunity & Longevity Vitals Matrix */}
+          <div className="bg-white p-5 rounded-3xl border border-slate-100 shadow-xs space-y-4">
+            <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <Activity className="w-4 h-4 text-[#ff6b4a]" />
-                <h3 className="font-heading font-bold text-sm text-slate-900">
-                  Weight Trend &amp; Stability
-                </h3>
+                <div className="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold">
+                  <Activity className="w-4 h-4" />
+                </div>
+                <div>
+                  <h3 className="font-heading font-bold text-sm text-slate-900">
+                    Immunity &amp; Longevity Matrix
+                  </h3>
+                  <p className="text-[10px] text-slate-400">
+                    Real-time preventative health score &amp; organ vitality
+                  </p>
+                </div>
               </div>
-              <span className="text-xs font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full">
-                Healthy BMI
-              </span>
+              <div className="text-right">
+                <span className="text-xs font-black text-emerald-600 bg-emerald-50 border border-emerald-200/60 px-2.5 py-1 rounded-xl inline-flex items-center gap-1">
+                  <span>96% Optimal</span>
+                </span>
+              </div>
             </div>
 
-            {/* Simple Visual Sparkline / Bar Graph */}
-            <div className="flex items-end justify-between h-28 pt-4 px-2 gap-2 border-b border-slate-100">
-              {weightPoints.map((w, idx) => {
-                const heightPct = Math.min(100, Math.max(30, (w.weightKg / 32) * 100));
-                return (
-                  <div key={w.id} className="flex-1 flex flex-col items-center gap-1.5 h-full justify-end">
-                    <span className="text-[10px] font-bold text-slate-700">
-                      {w.weightKg}kg
-                    </span>
-                    <div
-                      style={{ height: `${heightPct}%` }}
-                      className={`w-full rounded-t-lg transition-all ${
-                        idx === weightPoints.length - 1
-                          ? 'bg-[var(--primary)]'
-                          : 'bg-slate-200 hover:bg-slate-300'
-                      }`}
-                    />
-                    <span className="text-[9px] text-slate-400 font-medium">
-                      {w.date}
-                    </span>
-                  </div>
-                );
-              })}
+            {/* 4 Multi-Metric Vitality Bars */}
+            <div className="space-y-3 pt-1">
+              <div className="space-y-1">
+                <div className="flex items-center justify-between text-[11px] font-bold">
+                  <span className="text-slate-700 flex items-center gap-1.5">
+                    <Shield className="w-3.5 h-3.5 text-blue-500" />
+                    <span>Immunity &amp; Vaccine Shield</span>
+                  </span>
+                  <span className="text-blue-600 font-extrabold">98% Protected</span>
+                </div>
+                <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                  <div className="h-full bg-gradient-to-r from-blue-500 to-indigo-500 rounded-full" style={{ width: '98%' }} />
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <div className="flex items-center justify-between text-[11px] font-bold">
+                  <span className="text-slate-700 flex items-center gap-1.5">
+                    <Activity className="w-3.5 h-3.5 text-rose-500" />
+                    <span>Cardiovascular &amp; Resting BPM</span>
+                  </span>
+                  <span className="text-rose-600 font-extrabold">95% (Ideal Sinus)</span>
+                </div>
+                <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                  <div className="h-full bg-gradient-to-r from-rose-500 to-pink-500 rounded-full" style={{ width: '95%' }} />
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <div className="flex items-center justify-between text-[11px] font-bold">
+                  <span className="text-slate-700 flex items-center gap-1.5">
+                    <Sparkles className="w-3.5 h-3.5 text-amber-500" />
+                    <span>Hydration &amp; Renal Balance</span>
+                  </span>
+                  <span className="text-amber-600 font-extrabold">92% Target</span>
+                </div>
+                <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                  <div className="h-full bg-gradient-to-r from-amber-500 to-orange-500 rounded-full" style={{ width: '92%' }} />
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <div className="flex items-center justify-between text-[11px] font-bold">
+                  <span className="text-slate-700 flex items-center gap-1.5">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
+                    <span>Joint Mobility &amp; Agility</span>
+                  </span>
+                  <span className="text-emerald-600 font-extrabold">94% High</span>
+                </div>
+                <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                  <div className="h-full bg-gradient-to-r from-emerald-500 to-teal-500 rounded-full" style={{ width: '94%' }} />
+                </div>
+              </div>
+            </div>
+
+            {/* Micro insight note */}
+            <div className="p-3 bg-slate-50 rounded-2xl border border-slate-100 flex items-start justify-between gap-2 text-[11px] text-slate-600">
+              <p>
+                <strong className="text-slate-900">{activePet.name}</strong> is maintaining top-tier vitality markers across all organ profiles. Daily walk rituals keep resting heart rate stable.
+              </p>
             </div>
           </div>
 

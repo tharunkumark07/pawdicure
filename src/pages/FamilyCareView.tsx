@@ -20,12 +20,13 @@ export function FamilyCareView() {
     removeFamilyMember,
     showToast,
     userProfile,
+    currentUser,
   } = useApp();
 
   const [isInviteOpen, setIsInviteOpen] = useState(false);
 
   const members = householdData.familyMembers || [];
-  const parentName = userProfile?.name || householdData.userProfile?.name || 'THARUN';
+  const parentName = userProfile?.preferredName || userProfile?.name || currentUser?.displayName || householdData.userProfile?.name || 'Pet Parent';
 
   return (
     <div className="flex flex-col w-full pb-12 space-y-4 animate-in fade-in duration-200">

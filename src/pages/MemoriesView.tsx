@@ -16,6 +16,7 @@ import { BondMemory } from '../types';
 import { triggerHaptic } from '../lib/haptics';
 import { MobileBottomSheet } from '../components/ui/MobileBottomSheet';
 import { TapButton } from '../components/ui/TapButton';
+import { EmptyState } from '../components/ui/EmptyState';
 
 export function MemoriesView() {
   const {
@@ -113,9 +114,18 @@ export function MemoriesView() {
         </TapButton>
       </div>
 
-      {/* Grid of Memories */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        {memories.map((mem) => (
+      {/* Grid of Memories or Empty State */}
+      {memories.length === 0 ? (
+        <EmptyState
+          icon={Camera}
+          title="No memories added yet"
+          description={`Capture and cherish special moments, photo milestones, and growth memories for ${activePet.name}.`}
+          actionLabel="Add First Moment"
+          onAction={() => setIsAddOpen(true)}
+        />
+      ) : (
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          {memories.map((mem) => (
           <div
             key={mem.id}
             className="bg-white rounded-3xl border border-slate-100 overflow-hidden shadow-xs hover:shadow-md transition flex flex-col group"
@@ -177,6 +187,7 @@ export function MemoriesView() {
           </div>
         ))}
       </div>
+      )}
 
       {/* Add Memory Modal */}
       <MobileBottomSheet

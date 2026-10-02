@@ -16,16 +16,18 @@ import {
 } from 'lucide-react';
 import { Card } from '../components/Card';
 import { Button } from '../components/Button';
+import { PetAvatar } from '../components/ui/PetAvatar';
+import { safeString } from '../lib/formatUtils';
 
 export function EmergencyView() {
-  const { activePet, householdData, navigate, showToast, userProfile } = useApp();
+  const { activePet, householdData, navigate, showToast, userProfile, currentUser } = useApp();
   const [emergencyMode, setEmergencyMode] = useState(false);
   const [copied, setCopied] = useState(false);
 
   const petVaccines = (householdData.vaccinationHistory || []).filter((v) => v.petId === activePet.id);
   const petMeds = householdData.medications.filter((m) => m.petId === activePet.id);
 
-  const parentName = userProfile?.name || householdData.userProfile?.name || 'THARUN';
+  const parentName = userProfile?.preferredName || userProfile?.name || currentUser?.displayName || householdData.userProfile?.name || 'Pet Parent';
 
   const handleCopyPass = () => {
     const text = `🚨 PAWdiCURE EMERGENCY PET PASS 🚨
@@ -80,10 +82,11 @@ Preferred Clinic: ${activePet.vetClinic || 'Bay Paws Specialty 24/7'}`;
       <Card className="bg-red-600 text-white space-y-4 shadow-xl shadow-red-600/20 border-red-500">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <img
+            <PetAvatar
               src={activePet.avatarUrl}
-              alt={activePet.name}
-              className="w-16 h-16 rounded-2xl object-cover ring-3 ring-white shadow-md"
+              name={activePet.name}
+              size="lg"
+              className="w-16 h-16 rounded-2xl ring-3 ring-white shadow-md shrink-0"
             />
             <div>
               <span className="text-[10px] font-black uppercase tracking-widest bg-white/20 px-2 py-0.5 rounded-full inline-block">

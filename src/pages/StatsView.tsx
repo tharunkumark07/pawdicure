@@ -22,6 +22,7 @@ import {
   Brain,
   Info,
   Award,
+  Zap,
 } from 'lucide-react';
 
 export function StatsView() {
@@ -113,16 +114,15 @@ export function StatsView() {
     { label: 'Sun', value: Math.round(activePet.restingBpm ?? (isDog ? 74 : 110)), secondary: 'Today' },
   ];
 
-  // 6-Month weight log data for AnimatedChart
-  const currentWeight = activePet.weight || (activePet.species === 'Cat' ? 4.5 : 18.2);
-  const targetWeight = activePet.species === 'Cat' ? 4.2 : 17.5;
-  const weightHistoryData = [
-    { label: 'Apr', value: Number((currentWeight + 1.2).toFixed(3)) },
-    { label: 'May', value: Number((currentWeight + 0.9).toFixed(3)) },
-    { label: 'Jun', value: Number((currentWeight + 0.6).toFixed(3)) },
-    { label: 'Jul', value: Number((currentWeight + 0.3).toFixed(3)) },
-    { label: 'Aug', value: Number((currentWeight + 0.1).toFixed(3)) },
-    { label: 'Sep', value: Number(currentWeight.toFixed(3)) },
+  // 6-Month Vitality & Endurance log data for AnimatedChart
+  const vitalityScore = Math.min(98, Math.round(overallWellness + 4));
+  const vitalityHistoryData = [
+    { label: 'Apr', value: 88 },
+    { label: 'May', value: 90 },
+    { label: 'Jun', value: 91 },
+    { label: 'Jul', value: 93 },
+    { label: 'Aug', value: 95 },
+    { label: 'Sep', value: vitalityScore },
   ];
 
   const handleLogWalk = () => {
@@ -360,13 +360,13 @@ export function StatsView() {
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                 <div className="lg:col-span-2">
                   <AnimatedChart 
-                    data={weightHistoryData} 
-                    title="Weight Management Profile" 
-                    subtitle="6-month biometric weight tracking"
+                    data={vitalityHistoryData} 
+                    title="Vitality &amp; Endurance Index" 
+                    subtitle="6-month cardio stamina &amp; agility trend"
                     color="indigo"
-                    unit="kg"
-                    goalValue={targetWeight}
-                    icon={<Scale className="w-4 h-4" />}
+                    unit="%"
+                    goalValue={95}
+                    icon={<Zap className="w-4 h-4" />}
                   />
                 </div>
                 <div className="bg-[var(--card-bg)] rounded-[2.5rem] border border-[var(--card-border)] p-6 space-y-4">
@@ -376,9 +376,9 @@ export function StatsView() {
                   </div>
                   <div className="space-y-4">
                     {[
-                      { label: 'Weight', value: `${currentWeight} kg`, change: '-0.1kg', status: 'stable' },
-                      { label: 'Sleep', value: '9.4 hrs', change: '+0.5h', status: 'improving' },
-                      { label: 'Activity', value: '52 mins', change: '+8m', status: 'peak' },
+                      { label: 'Vitality Index', value: `${vitalityScore}%`, change: '+2.4%', status: 'peak' },
+                      { label: 'Sleep Quality', value: '9.4 hrs', change: '+0.5h', status: 'improving' },
+                      { label: 'Daily Activity', value: '52 mins', change: '+8m', status: 'optimal' },
                     ].map((item, idx) => (
                       <div key={idx} className="flex items-center justify-between">
                         <div>
@@ -392,7 +392,7 @@ export function StatsView() {
                       </div>
                     ))}
                   </div>
-                  <button className="w-full py-3 bg-[var(--background-alt)] border border-[var(--card-border)] rounded-2xl text-[10px] font-black uppercase tracking-widest text-[var(--text-muted)] hover:text-[var(--text)] transition">
+                  <button className="w-full py-3 bg-[var(--background-alt)] border border-[var(--card-border)] rounded-2xl text-[10px] font-black uppercase tracking-widest text-[var(--text-muted)] hover:text-[var(--text)] transition cursor-pointer">
                     View Full Clinical History
                   </button>
                 </div>

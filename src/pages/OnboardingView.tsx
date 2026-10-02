@@ -14,6 +14,7 @@ import {
   Mail,
   Award,
 } from 'lucide-react';
+import { safeStorage } from '../lib/safeStorage';
 
 export function OnboardingView({ initialStep }: { initialStep?: number }) {
   const {
@@ -136,7 +137,23 @@ export function OnboardingView({ initialStep }: { initialStep?: number }) {
 
     await completeUserOnboarding(userUpdates, petData);
     showToast(`Welcome to PAWdiCURE, ${userUpdates.preferredName}! 🐾`, 'success', '🎉');
-    setLaunchStage('TUTORIAL');
+    const hasSeenBuddy = safeStorage.getItem('hasSeenBuddyWelcome');
+    if (!hasSeenBuddy) {
+      setLaunchStage('BUDDY_INTRO');
+    } else {
+      setLaunchStage('TUTORIAL');
+    }
+  };
+
+  const handleSkipToDashboard = async () => {
+    safeStorage.setItem('pawdicure_onboarding_completed', 'true');
+    safeStorage.setItem('hasSeenBuddyWelcome', 'true');
+    await completeUserOnboarding({
+      displayName: fullName || userProfile?.displayName || 'Pet Parent',
+      preferredName: preferredName || fullName || 'Pet Parent',
+    });
+    setLaunchStage('APP');
+    navigate('/home', { replace: true });
   };
 
   return (
@@ -155,9 +172,18 @@ export function OnboardingView({ initialStep }: { initialStep?: number }) {
               </p>
             </div>
           </div>
-          <span className="px-2.5 py-1 rounded-full bg-[var(--primary)]/10 text-[var(--primary)] text-xs font-bold">
-            Step {step} of 3
-          </span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={handleSkipToDashboard}
+              className="text-[11px] text-[var(--text-muted)] hover:text-[var(--primary)] font-semibold transition px-2 py-1 rounded-lg hover:bg-[var(--primary)]/5"
+            >
+              Skip →
+            </button>
+            <span className="px-2.5 py-1 rounded-full bg-[var(--primary)]/10 text-[var(--primary)] text-xs font-bold">
+              Step {step} of 3
+            </span>
+          </div>
         </div>
 
         {/* Progress Bar */}

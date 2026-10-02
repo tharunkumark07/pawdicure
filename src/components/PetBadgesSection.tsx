@@ -131,12 +131,21 @@ export function PetBadgesSection({ pet }: PetBadgesSectionProps) {
                 </div>
               )}
 
-              {/* Badge Icon */}
-              <div className="relative text-2xl mb-1 filter drop-shadow-xs flex items-center justify-center w-9 h-9">
-                <span className={badge.isUnlocked ? '' : 'grayscale contrast-50'}>{badge.icon}</span>
+              {/* Badge Icon Round Space */}
+              <div className={`relative w-10 h-10 rounded-full overflow-hidden mb-1 flex items-center justify-center border shadow-xs transition-transform group-hover:scale-110 ${
+                badge.isUnlocked
+                  ? 'bg-[var(--primary)]/10 border-[var(--primary)]/30 ring-1 ring-[var(--primary)]/20'
+                  : 'bg-slate-200/80 border-slate-300 opacity-60'
+              }`}>
+                <span className={`text-xl ${badge.isUnlocked ? '' : 'grayscale contrast-50'}`}>{badge.icon}</span>
                 {!badge.isUnlocked && (
-                  <div className="absolute -bottom-1 -right-1 w-4 h-4 rounded-full bg-slate-800/80 text-white flex items-center justify-center">
-                    <Lock className="w-2.5 h-2.5 text-slate-300" />
+                  <div className="absolute inset-0 bg-slate-900/40 flex items-center justify-center">
+                    <Lock className="w-3 h-3 text-white" />
+                  </div>
+                )}
+                {badge.isUnlocked && (
+                  <div className="absolute bottom-0 right-0 w-3.5 h-3.5 bg-emerald-500 rounded-full flex items-center justify-center border border-white">
+                    <CheckCircle2 className="w-2.5 h-2.5 text-white" />
                   </div>
                 )}
               </div>

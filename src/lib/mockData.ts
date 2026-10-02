@@ -618,7 +618,7 @@ export const INITIAL_HOUSEHOLD_DATA: HouseholdData = {
   userProfile: {
     name: 'THARUN',
     email: 'tharun@pawdicure.app',
-    avatar: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=150&q=80',
+    avatar: '',
     theme: 'light',
     notifications: {
       feeding: true,
@@ -1022,7 +1022,7 @@ export const INITIAL_HOUSEHOLD_DATA: HouseholdData = {
       hydrationMl: 580,
       goalMl: 750,
       pantryKg: 5.2,
-      avatarUrl: 'https://images.unsplash.com/photo-1552053831-71594a27632d?auto=format&fit=crop&w=500&q=80',
+      avatarUrl: '',
       vetClinic: 'Bay Paws Clinic • Dr. Elena Rostova',
       microchipId: '985141002938472',
       bloodType: 'DEA 1.1 Negative',
@@ -1068,7 +1068,7 @@ export const INITIAL_HOUSEHOLD_DATA: HouseholdData = {
       hydrationMl: 210,
       goalMl: 250,
       pantryKg: 3.1,
-      avatarUrl: 'https://images.unsplash.com/photo-1514888286974-6c03e2ca1dba?auto=format&fit=crop&w=500&q=80',
+      avatarUrl: '',
       vetClinic: 'Feline Care Center • Dr. Mark Wu',
       microchipId: '847291048201948',
       bloodType: 'Type A',

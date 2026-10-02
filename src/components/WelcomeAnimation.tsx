@@ -28,21 +28,15 @@ function WelcomeSpeechBubble() {
       initial={{ opacity: 0, scale: 0.35, y: 25, rotate: -6 }}
       animate={{ opacity: 1, scale: 1, y: 0, rotate: 0 }}
       transition={{ delay: 3.6, type: "spring", duration: 0.5, bounce: 0.35 }}
-      className="absolute -top-18 sm:-top-22 right-[-30px] sm:right-[-45px] z-30 font-['Fredoka',sans-serif]"
+      className="absolute -top-16 sm:-top-20 right-[-15px] sm:right-[-25px] z-30"
     >
       <motion.div
         animate={{ y: [0, -5, 0] }}
         transition={{ duration: 2.5, repeat: Infinity, ease: "easeInOut" }}
-        className="relative bg-white px-5 py-3.5 sm:px-6 sm:py-4 rounded-3xl rounded-bl-sm shadow-xl shadow-orange-900/15 border-2 border-orange-100 flex items-center gap-2.5 text-slate-800 font-bold text-base sm:text-lg whitespace-nowrap"
+        className="relative bg-white px-6 py-3.5 sm:px-7 sm:py-4 rounded-3xl rounded-bl-sm shadow-xl shadow-orange-950/10 border-2 border-orange-100 flex items-center justify-center text-[#ff6b4a] font-heading font-black text-xl sm:text-2xl tracking-tight whitespace-nowrap select-none"
       >
-        <span className="px-2.5 py-0.5 rounded-full bg-orange-500 text-white font-bold text-xs tracking-wide">
-          Buddy
-        </span>
-        <span className="text-orange-300 font-bold">:</span>
-        <span className="text-[#ff6b4a] font-bold tracking-wide">
-          Bow! Welcome!
-        </span>
-        <div className="absolute -bottom-2.5 left-7 w-4 h-4 bg-white border-r-2 border-b-2 border-orange-100 rotate-45" />
+        <span>Welcome</span>
+        <div className="absolute -bottom-2.5 left-6 w-4 h-4 bg-white border-r-2 border-b-2 border-orange-100 rotate-45" />
       </motion.div>
     </motion.div>
   );
@@ -195,8 +189,8 @@ export function WelcomeAnimation({ onComplete }: { onComplete: () => void }) {
             alt="Buddy" 
             className="w-48 h-48 object-contain mb-8 filter drop-shadow-md"
           />
-          <div className="bg-white px-6 py-3 rounded-3xl shadow-sm text-slate-800 font-bold font-heading text-lg border border-orange-100">
-            Buddy : Bow! Welcome!
+          <div className="bg-white px-7 py-3.5 rounded-3xl shadow-sm text-[#ff6b4a] font-black font-heading text-xl border border-orange-100">
+            Welcome
           </div>
         </div>
       </WelcomeTransition>

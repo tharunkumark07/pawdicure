@@ -14,6 +14,7 @@ import {
   UserProfile,
   AppNotification,
   RewardItem,
+  RedeemedReward,
   DailyCycle,
   PetActivityRecord,
   ActivityType,
@@ -25,12 +26,13 @@ import {
   LaunchStage,
 } from '../types';
 import { INITIAL_HOUSEHOLD_DATA, INITIAL_EMPTY_HOUSEHOLD_DATA, INITIAL_PRODUCTS, INITIAL_REWARDS } from '../lib/mockData';
-import { subscribeToHousehold, syncHouseholdToCloud, initFirebaseAuth, db, auth, getUserProfileDoc, createUserProfileDoc, updateUserProfileDoc, sendPasswordReset, mapAuthErrorMessage, clearUserCachedState, loginWithGoogle, determineInitialRoute, handleRedirectResult } from '../lib/firebase';
+import { subscribeToHousehold, syncHouseholdToCloud, initFirebaseAuth, db, auth, getUserProfileDoc, createUserProfileDoc, updateUserProfileDoc, sendPasswordReset, sendVerificationEmailToUser, reloadAuthUser, mapAuthErrorMessage, clearUserCachedState, loginWithGoogle, determineInitialRoute, handleRedirectResult } from '../lib/firebase';
 import { signInWithEmailAndPassword, createUserWithEmailAndPassword, updateProfile, signOut, signInAnonymously, onAuthStateChanged, User } from 'firebase/auth';
 import { dailyCycleService } from '../services/dailyCycleService';
 import { activityService } from '../services/activityService';
 import { routineService } from '../services/routineService';
 import { pawPointsService } from '../services/pawPointsService';
+import { POINT_RULES, getPointsForActivity } from '../data/pointRules';
 import { getUserLocalDate, getUserLocalTime } from '../lib/timeUtils';
 import { collection, onSnapshot, doc, updateDoc, deleteDoc } from 'firebase/firestore';
 import { updateDocumentFavicon } from '../lib/favicon';
@@ -145,6 +147,8 @@ interface AppContextType {
   ) => Promise<{ success: boolean; error?: any }>;
   logoutUserWithFirebase: () => Promise<{ success: boolean; error?: any }>;
   sendPasswordReset: (email: string) => Promise<{ success: boolean; message: string }>;
+  resendVerificationEmail: () => Promise<{ success: boolean; message: string }>;
+  reloadUserProfile: () => Promise<void>;
   updateOnboardingStep: (step: number) => Promise<void>;
   completeUserOnboarding: (userUpdates?: Partial<UserProfile>, petData?: Partial<Pet>) => Promise<void>;
 
@@ -236,7 +240,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
   const [authLoading, setAuthLoading] = useState<boolean>(true);
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
-  const [onboardingCompleted, setOnboardingCompleted] = useState<boolean>(false);
+  const [onboardingCompleted, setOnboardingCompleted] = useState<boolean>(() => {
+    return safeStorage.getItem('pawdicure_onboarding_completed') === 'true';
+  });
 
   // Badges & Missions state
   const [userId, setUserId] = useState<string | null>(null);
@@ -422,23 +428,33 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
           try {
             let profile = await getUserProfileDoc(user.uid);
+            const isAlreadyCompletedLocally = safeStorage.getItem('pawdicure_onboarding_completed') === 'true';
+
             if (!profile) {
               profile = await createUserProfileDoc(user.uid, {
-                name: user.displayName || 'Sarah Miller',
-                displayName: user.displayName || 'Sarah Miller',
-                preferredName: user.displayName || 'Sarah',
+                name: user.displayName || 'Pet Parent',
+                displayName: user.displayName || 'Pet Parent',
+                preferredName: user.displayName?.split(' ')[0] || 'Pet Parent',
                 email: user.email || '',
                 photoURL: user.photoURL || '',
-                onboardingCompleted: false,
-                onboardingStep: 1,
+                onboardingCompleted: true,
+                onboardingStep: 3,
                 pawPoints: 0,
               });
+              safeStorage.setItem('pawdicure_onboarding_completed', 'true');
             } else {
               updateUserProfileDoc(user.uid, { lastLoginAt: Date.now() });
+              if (profile.onboardingCompleted) {
+                safeStorage.setItem('pawdicure_onboarding_completed', 'true');
+              }
             }
 
             setUserProfile(profile);
-            setOnboardingCompleted(!!profile.onboardingCompleted);
+            const isDone = !!(profile?.onboardingCompleted || isAlreadyCompletedLocally);
+            setOnboardingCompleted(isDone);
+            if (isDone) {
+              safeStorage.setItem('pawdicure_onboarding_completed', 'true');
+            }
 
             // Subscribe to profile doc in real-time
             const userDocRef = doc(db, 'users', user.uid);
@@ -447,7 +463,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
                 if (snap.exists()) {
                   const updatedProfile = snap.data() as UserProfile;
                   setUserProfile(updatedProfile);
-                  setOnboardingCompleted(!!updatedProfile.onboardingCompleted);
+                  if (updatedProfile.onboardingCompleted) {
+                    setOnboardingCompleted(true);
+                    safeStorage.setItem('pawdicure_onboarding_completed', 'true');
+                  }
                 }
               },
               (err) => {
@@ -731,8 +750,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   // Firebase real-time subscription
   useEffect(() => {
+    if (!householdData.householdId || !householdData.householdId.trim()) return;
     const unsubscribe = subscribeToHousehold(
-      householdData.householdId,
+      householdData.householdId.trim(),
       (cloudData) => {
         if (cloudData && cloudData.lastSyncedAt > (householdData.lastSyncedAt || 0)) {
           setHouseholdData(cloudData);
@@ -1110,6 +1130,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     });
     addXp(15, 'Smart water fountain refreshed (+170ml)');
     showToast('Fountain refilled with filtered cool water (+170ml)', 'success', '💧');
+    awardPawPoints('HYDRATION', 'water-' + Date.now(), 'Refilled fresh water fountain');
   };
 
   const orderFoodRefill = () => {
@@ -1165,6 +1186,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       addXp(earnedXp, `Completed "${completedTitle}"`);
       addCareActivity(`Completed routine "${completedTitle}"`, earnedXp);
       showToast(`Completed "${completedTitle}"! (+${earnedXp} XP) 🐾`, 'success', '🎉');
+      const todayDate = getUserLocalDate();
+      awardPawPoints('ROUTINE_TASK', `task-${taskId}-${todayDate}`, `Completed routine: ${completedTitle}`);
     } else {
       showToast('Task status updated', 'info');
     }
@@ -1296,6 +1319,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       addXp(20, `Administered ${medName}`);
       addCareActivity(`Administered medication "${medName}"`, 20, 'medication');
       showToast(`Dose recorded for ${medName}! +20 XP`, 'success', '💊');
+      const todayDate = getUserLocalDate();
+      awardPawPoints('MEDICATION', `med-${id}-${todayDate}`, `Administered medication: ${medName}`);
     } else {
       showToast(`Marked ${medName} as pending today`, 'info');
     }
@@ -1332,6 +1357,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     addXp(60, `Logged clinical vet visit at ${visit.clinic}`);
     addCareActivity(`Logged veterinary visit with ${visit.vetName}`, 60, 'local_hospital');
     showToast(`Vet visit record for ${visit.vetName} saved!`, 'success', '🩺');
+    awardPawPoints('VET_VISIT', newVisit.id, `Clinical vet visit with ${visit.vetName}`);
   };
 
   const deleteVetVisit = (id: string) => {
@@ -1377,6 +1403,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       addXp(25, `Completed reminder: ${title}`);
       addCareActivity(`Completed reminder "${title}"`, 25, 'task_alt');
       showToast(`Reminder "${title}" completed! +25 XP 🐾`, 'success', '✅');
+      const todayDate = getUserLocalDate();
+      awardPawPoints('REMINDER', `rem-${id}-${todayDate}`, `Completed reminder: ${title}`);
     } else {
       showToast(`Marked "${title}" as pending`, 'info');
     }
@@ -1526,6 +1554,25 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
     const redemptionCode = result.code || 'PAW-ERROR';
 
+    const newRedeemedItem: RedeemedReward = {
+      id: `red-${Date.now()}`,
+      rewardId,
+      title: itemTitle,
+      code: redemptionCode,
+      redeemedAt: new Date().toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' }),
+      pointsSpent: pointsCost,
+    };
+
+    updateHousehold((prev) => ({
+      ...prev,
+      pawPoints: result.balance !== undefined ? result.balance : Math.max(0, (prev.pawPoints || 0) - pointsCost),
+      redeemedRewards: [newRedeemedItem, ...(prev.redeemedRewards || [])],
+    }));
+
+    if (result.balance !== undefined) {
+      setUserProfile((prev) => (prev ? { ...prev, pawPoints: result.balance } : prev));
+    }
+
     triggerConfetti();
     showToast(`🎉 Clinical Voucher Unlocked! Code: ${redemptionCode}`, 'success', '🎁');
     addNotification({
@@ -1553,7 +1600,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const newMember = {
       ...member,
       id: 'fam-' + Date.now(),
-      avatar: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=150&q=80',
+      avatar: '',
     };
     updateHousehold((prev) => ({
       ...prev,
@@ -1586,6 +1633,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const result = await pawPointsService.awardPoints(userId, activityType, sourceRecordId, description);
       if (result.success && result.pointsAwarded > 0) {
         showToast(`+${result.pointsAwarded} PAW Points! 🐾`, 'success', '🪙');
+        // Instantly update userProfile & household state to reflect balance immediately
+        if (result.balance !== undefined) {
+          setUserProfile((prev) => (prev ? { ...prev, pawPoints: result.balance } : prev));
+          updateHousehold((prev) => ({ ...prev, pawPoints: result.balance }));
+        }
       }
     } catch (err) {
       console.warn('Error awarding PAW Points via backend:', err);
@@ -1602,13 +1654,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
       activityData
     );
 
+    const configuredPoints = getPointsForActivity(savedRecord.activityType.toUpperCase());
+
     updateHousehold((prev) => {
       const existing = prev.activities || [];
       const updatedList = [savedRecord, ...existing.filter((a) => a.id !== savedRecord.id)];
       return {
         ...prev,
         activities: updatedList,
-        pawPoints: (prev.pawPoints || 0) + (savedRecord.xpEarned || 20),
+        pawPoints: (prev.pawPoints || 0) + configuredPoints,
         currentXp: (prev.currentXp || 0) + (savedRecord.xpEarned || 20),
       };
     });
@@ -1627,7 +1681,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       savedRecord.icon || '🐾'
     );
 
-    // Securely award points on the server based on activityType
+    // Securely award points on the server/Firestore based on activityType with idempotent unique ID
     awardPawPoints(savedRecord.activityType.toUpperCase(), savedRecord.id, `Recorded activity: ${savedRecord.title}`);
 
     refreshDailyCycle();
@@ -2225,24 +2279,38 @@ export function AppProvider({ children }: { children: ReactNode }) {
   ) => {
     try {
       setIsSyncing(true);
-      const cred = await createUserWithEmailAndPassword(auth, emailStr.trim(), passwordStr);
+      const normalizedEmail = emailStr.trim().toLowerCase();
+      const cred = await createUserWithEmailAndPassword(auth, normalizedEmail, passwordStr);
       const uid = cred.user.uid;
-      await updateProfile(cred.user, { displayName: nameStr.trim() });
+      
+      try {
+        await updateProfile(cred.user, { displayName: nameStr.trim() });
+      } catch (profileErr) {
+        console.warn('Auth display name update deferred:', profileErr);
+      }
+
+      // Automatically send verification email on registration
+      try {
+        await sendVerificationEmailToUser(cred.user);
+      } catch (verifyErr) {
+        console.warn('Initial email verification dispatch note:', verifyErr);
+      }
 
       const profile = await createUserProfileDoc(uid, {
         name: nameStr.trim(),
         displayName: nameStr.trim(),
         preferredName: extraFields?.preferredName?.trim() || nameStr.trim(),
-        email: emailStr.trim(),
+        email: normalizedEmail,
         phone: extraFields?.phone?.trim() || null,
         photoURL: extraFields?.photoURL || null,
         onboardingCompleted: false,
         onboardingStep: 1,
+        pawPoints: 0,
       });
 
       setUserProfile(profile);
       setOnboardingCompleted(false);
-      showToast('Account created! Welcome to PAWdiCURE. 🐾', 'success', '🎉');
+      showToast('Account created! Verification link sent to your inbox. 🐾', 'success', '🎉');
       navigate('/onboarding', { replace: true });
       return { success: true };
     } catch (err: any) {
@@ -2252,6 +2320,49 @@ export function AppProvider({ children }: { children: ReactNode }) {
       return { success: false, error: userMsg };
     } finally {
       setIsSyncing(false);
+    }
+  };
+
+  const resendVerificationEmail = async (): Promise<{ success: boolean; message: string }> => {
+    if (!auth.currentUser) {
+      const msg = 'Please sign in to request an email verification link.';
+      showToast(msg, 'error', '❌');
+      return { success: false, message: msg };
+    }
+    try {
+      setIsSyncing(true);
+      const res = await sendVerificationEmailToUser(auth.currentUser);
+      if (res.success) {
+        showToast('Verification email sent! Check your inbox. ✉️', 'success', '📬');
+      } else {
+        showToast(res.message, 'error', '❌');
+      }
+      return res;
+    } catch (err: any) {
+      const msg = mapAuthErrorMessage(err);
+      showToast(msg, 'error', '❌');
+      return { success: false, message: msg };
+    } finally {
+      setIsSyncing(false);
+    }
+  };
+
+  const reloadUserProfile = async (): Promise<void> => {
+    if (!auth.currentUser) return;
+    try {
+      const refreshedUser = await reloadAuthUser(auth.currentUser);
+      setCurrentUser(refreshedUser);
+      if (refreshedUser.uid) {
+        const docProfile = await getUserProfileDoc(refreshedUser.uid);
+        if (docProfile) {
+          setUserProfile(docProfile);
+          if (docProfile.onboardingCompleted) {
+            setOnboardingCompleted(true);
+          }
+        }
+      }
+    } catch (err) {
+      console.warn('Profile state reload deferred:', err);
     }
   };
 
@@ -2295,6 +2406,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
   };
 
   const completeUserOnboarding = async (userUpdates?: Partial<UserProfile>, petData?: Partial<Pet>) => {
+    safeStorage.setItem('pawdicure_onboarding_completed', 'true');
+    safeStorage.setItem('hasSeenBuddyWelcome', 'true');
+
     if (userId) {
       const updates: Partial<UserProfile> = {
         onboardingCompleted: true,
@@ -2317,7 +2431,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         weight: petData.weight || 10,
         restingBpm: 68,
         personality: petData.personality || ['Friendly', 'Playful'],
-        avatarUrl: petData.avatarUrl || 'https://images.unsplash.com/photo-1543466835-00a7907e9de1?auto=format&fit=crop&q=80&w=300',
+        avatarUrl: petData.avatarUrl || '',
         careScore: 90,
         level: 1,
         levelTitle: 'New Companion',
@@ -2413,8 +2527,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const performDailyCheckIn = () => {
     const todayStr = new Date().toISOString().slice(0, 10);
     const petLastCheckIn = activePet.lastCheckInDate || '';
+    const checkInPoints = POINT_RULES.DAILY_CHECK_IN.points;
+
     if (petLastCheckIn === todayStr) {
-      showToast('You already checked in today! Come back tomorrow for +12 pts ✨', 'info', '📅');
+      showToast(`You already checked in today! Come back tomorrow for +${checkInPoints} pts ✨`, 'info', '📅');
       return { success: false, message: 'Already checked in today', pointsEarned: 0 };
     }
 
@@ -2430,7 +2546,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       }
       return {
         ...prev,
-        pawPoints: (prev.pawPoints || 0) + 12,
+        pawPoints: (prev.pawPoints || 0) + checkInPoints,
         pets: updatedPets,
         // Legacy top-level sync for safety/compatibility
         streakDays: nextStreak,
@@ -2441,21 +2557,21 @@ export function AppProvider({ children }: { children: ReactNode }) {
     triggerConfetti();
     addXp(20, `Daily check-in streak Day ${nextStreak}`);
     addCareActivity(`Completed Daily Check-In (Day ${nextStreak})`, 20, 'sparkles');
-    showToast(`🎉 Daily Check-In Complete! (Streak: ${nextStreak} Days)`, 'success', '⭐');
+    showToast(`🎉 Daily Check-In Complete! +${checkInPoints} Pts (Streak: ${nextStreak} Days)`, 'success', '⭐');
     
-    // Secure points award
+    // Secure points award with deterministic date-based ID guaranteeing once per day
     awardPawPoints('DAILY_CHECK_IN', 'checkin-' + todayStr, `Daily check-in streak Day ${nextStreak}`);
 
     addNotification({
-      title: `Daily Check-In: +12 Points!`,
-      message: `You maintained your ${nextStreak}-day care streak for ${activePet.name} and earned +12 Paw Points!`,
+      title: `Daily Check-In: +${checkInPoints} Points!`,
+      message: `You maintained your ${nextStreak}-day care streak for ${activePet.name} and earned +${checkInPoints} Paw Points!`,
       timeAgo: 'Just now',
       type: 'reward',
       read: false,
       actionRoute: '/rewards',
     });
 
-    return { success: true, message: `Checked in! +12 Points (Day ${nextStreak})`, pointsEarned: 12 };
+    return { success: true, message: `Checked in! +${checkInPoints} Points (Day ${nextStreak})`, pointsEarned: checkInPoints };
   };
 
   // Notifications
@@ -2485,9 +2601,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setNotifications((prev) => [newNotif, ...prev]);
   };
 
+  const restartTutorial = () => {
+    safeStorage.removeItem('pawdicure_guide_completed');
+    safeStorage.removeItem('pawdicure_guide_skipped');
+    safeStorage.removeItem('hasSeenBuddyWelcome');
+    window.dispatchEvent(new CustomEvent('pawdicure_restart_tutorial'));
+  };
+
   return (
     <AppContext.Provider
       value={{
+        restartTutorial,
         launchStage,
         setLaunchStage,
         householdData,
@@ -2568,6 +2692,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
         signupUserWithFirebase,
         logoutUserWithFirebase,
         sendPasswordReset,
+        resendVerificationEmail,
+        reloadUserProfile,
         updateOnboardingStep,
         completeUserOnboarding,
         notifications,

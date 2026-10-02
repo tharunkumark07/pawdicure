@@ -1,12 +1,12 @@
 {
-  "projectId": "crested-quasar-zt3g1",
-  "appId": "1:640303825077:web:4ba71146b76fb8345c7efc",
-  "apiKey": "AIzaSyC5WIGdTQVslSHF6BWEDCEFoNrq3Vk3-R0",
-  "authDomain": "crested-quasar-zt3g1.firebaseapp.com",
-  "firestoreDatabaseId": "ai-studio-pawdicurepetcare-2730d47e-3992-498d-a6a8-831776db2202",
-  "storageBucket": "crested-quasar-zt3g1.firebasestorage.app",
-  "messagingSenderId": "640303825077",
-  "measurementId": "",
-  "oAuthClientId": "640303825077-ejuk8af8g5gff6q0ska6ulu09vbffrn0.apps.googleusercontent.com",
+  "projectId": "petmamageapp",
+  "appId": "1:853208564543:web:f8cc3b24b27559f41e498a",
+  "apiKey": "AIzaSyC2kdrP4KJ4eyo2ah_FAekBH5h5You2Jbg",
+  "authDomain": "petmamageapp.firebaseapp.com",
+  "firestoreDatabaseId": "(default)",
+  "storageBucket": "petmamageapp.firebasestorage.app",
+  "messagingSenderId": "853208564543",
+  "measurementId": "G-WK5JJCJGSY",
+  "oAuthClientId": "",
   "recaptchaSiteKey": ""
 }

@@ -118,3 +118,79 @@ export const PRESET_PET_AVATARS = [
     species: 'Other',
   },
 ];
+
+export const PRESET_USER_AVATARS = [
+  {
+    id: 'avatar-1',
+    name: 'Pet Parent (Warm Smile)',
+    category: 'People',
+    url: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=500&q=80',
+  },
+  {
+    id: 'avatar-2',
+    name: 'Active Caregiver',
+    category: 'People',
+    url: 'https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?auto=format&fit=crop&w=500&q=80',
+  },
+  {
+    id: 'avatar-3',
+    name: 'Gentle Guardian',
+    category: 'People',
+    url: 'https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&w=500&q=80',
+  },
+  {
+    id: 'avatar-4',
+    name: 'Outdoor Adventurer',
+    category: 'People',
+    url: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=500&q=80',
+  },
+  {
+    id: 'avatar-5',
+    name: 'Golden Buddy Lover',
+    category: 'Pet Duos',
+    url: 'https://images.unsplash.com/photo-1552053831-71594a27632d?auto=format&fit=crop&w=500&q=80',
+  },
+  {
+    id: 'avatar-6',
+    name: 'Cozy Cat Whisperer',
+    category: 'Pet Duos',
+    url: 'https://images.unsplash.com/photo-1514888286974-6c03e2ca1dba?auto=format&fit=crop&w=500&q=80',
+  },
+  {
+    id: 'avatar-7',
+    name: 'Frenchie Best Friend',
+    category: 'Pet Duos',
+    url: 'https://images.unsplash.com/photo-1583511655857-d19b40a7a54e?auto=format&fit=crop&w=500&q=80',
+  },
+  {
+    id: 'avatar-8',
+    name: 'Husky Hiker',
+    category: 'Pet Duos',
+    url: 'https://images.unsplash.com/photo-1537151608828-ea2b11777ee8?auto=format&fit=crop&w=500&q=80',
+  },
+  {
+    id: 'avatar-9',
+    name: 'Veterinary Pro',
+    category: 'Icons',
+    url: 'https://images.unsplash.com/photo-1559839734-2b71ea197ec2?auto=format&fit=crop&w=500&q=80',
+  },
+  {
+    id: 'avatar-10',
+    name: 'German Shepherd Partner',
+    category: 'Pet Duos',
+    url: 'https://images.unsplash.com/photo-1589941013453-ec89f33b5455?auto=format&fit=crop&w=500&q=80',
+  },
+  {
+    id: 'avatar-11',
+    name: 'Puppy Hugs',
+    category: 'Pet Duos',
+    url: 'https://images.unsplash.com/photo-1548199973-03cce0bbc87b?auto=format&fit=crop&w=500&q=80',
+  },
+  {
+    id: 'avatar-12',
+    name: 'Playful Kitten Guardian',
+    category: 'Pet Duos',
+    url: 'https://images.unsplash.com/photo-1573865526739-10659fec78a5?auto=format&fit=crop&w=500&q=80',
+  },
+];
+

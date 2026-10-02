@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 
 import { calculateNextDueDate } from '../lib/vaccinationService';
+import { EmptyState } from '../components/ui/EmptyState';
 
 export function VaccinePassportView() {
   const { activePet, householdData, navigate, verifyVaccine } = useApp();
@@ -225,8 +226,15 @@ export function VaccinePassportView() {
           </div>
         </div>
         
-        <div className="relative space-y-4 pl-4 before:content-[''] before:absolute before:left-[1.25rem] before:top-2 before:bottom-2 before:w-[1px] before:bg-[var(--card-border)]">
-          {completedVaccines.map((v, i) => (
+        {completedVaccines.length === 0 ? (
+          <EmptyState
+            icon={ShieldCheck}
+            title="No vaccination records yet"
+            description={`Log or sync vaccination details for ${activePet.name} to view digital certificates.`}
+          />
+        ) : (
+          <div className="relative space-y-4 pl-4 before:content-[''] before:absolute before:left-[1.25rem] before:top-2 before:bottom-2 before:w-[1px] before:bg-[var(--card-border)]">
+            {completedVaccines.map((v, i) => (
             <motion.div 
               key={v.id}
               initial={{ x: -10, opacity: 0 }}
@@ -372,6 +380,7 @@ export function VaccinePassportView() {
             </motion.div>
           ))}
         </div>
+        )}
       </div>
       
       {/* Schedule Predictions */}

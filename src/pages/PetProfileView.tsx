@@ -23,6 +23,7 @@ import { evaluatePetBadges } from '../lib/badgeSystem';
 import { Pet } from '../types';
 import { Card } from '../components/Card';
 import { Button } from '../components/Button';
+import { PetAvatar } from '../components/ui/PetAvatar';
 
 interface PetProfileViewProps {
   routePetId?: string | null;
@@ -56,50 +57,49 @@ export function PetProfileView({ routePetId }: PetProfileViewProps) {
   const handleAddNewPet = () => {
     const newP: Pet = {
       id: 'pet-' + Date.now(),
-      name: 'Bella',
+      name: 'New Companion',
       species: 'Dog',
-      breed: 'French Bulldog',
-      age: '1y 2m',
-      weight: 12.4,
+      breed: 'Mixed Breed',
+      age: '1y 0m',
+      weight: 12.0,
       gender: 'Female',
-      avatarUrl:
-        'https://images.unsplash.com/photo-1583511655857-d19b40a7a54e?auto=format&fit=crop&w=500&q=80',
-      mood: 'Playful & Curious 🧸',
+      avatarUrl: '',
+      mood: 'Happy & Curious 🧸',
       careScore: 88,
-      level: 2,
-      levelTitle: 'Playful Buddy',
-      xp: 450,
+      level: 1,
+      levelTitle: 'New Companion',
+      xp: 0,
       nextLevelXp: 1000,
-      hungerPercent: 40,
-      nutritionPercent: 60,
-      lastFed: '3h ago',
-      mealsToday: 2,
+      hungerPercent: 50,
+      nutritionPercent: 70,
+      lastFed: 'Just now',
+      mealsToday: 0,
       maxMeals: 3,
       hydrationPercent: 75,
       hydrationMl: 400,
       pantryKg: 4.0,
-      healthStatus: 'Excellent',
-      bloodType: 'DEA 1.1 Negative',
-      personality: ['Playful', 'Curious', 'Loving'],
+      healthStatus: 'Healthy',
+      bloodType: 'Universal',
+      personality: ['Playful', 'Loving'],
       medicalConditions: [],
       targetPortionGrams: 120,
-      dailyGramsFed: 60,
+      dailyGramsFed: 0,
       dailyGramsGoal: 240,
-      dailyCaloriesFed: 210,
+      dailyCaloriesFed: 0,
       dailyCaloriesGoal: 820,
       goalMl: 800,
       restingBpm: 76,
-      microchipId: '985-141-209-441-002',
-      vetClinic: 'Bay Paws Veterinary Specialty Center',
-      emergencyContact: 'THARUN',
-      emergencyPhone: '+1 (555) 019-2834',
-      allergies: ['Beef', 'Wheat gluten'],
+      microchipId: '',
+      vetClinic: 'Community Vet Center',
+      emergencyContact: '',
+      emergencyPhone: '',
+      allergies: [],
       affinityPillars: activePet.affinityPillars || [],
-      stepsToday: 4200,
-      stepsGoal: 9000,
-      caloriesBurned: 240,
-      currentMl: 400,
-      sleepHours: 10.5,
+      stepsToday: 0,
+      stepsGoal: 8000,
+      caloriesBurned: 0,
+      currentMl: 0,
+      sleepHours: 8.0,
     };
     addPet(newP);
   };
@@ -114,17 +114,13 @@ export function PetProfileView({ routePetId }: PetProfileViewProps) {
               key={p.id}
               type="button"
               onClick={() => setActivePetId(p.id)}
-              className={`flex items-center gap-2 px-3 py-1.5 rounded-2xl transition ${
+              className={`flex items-center gap-2 px-3 py-1.5 rounded-2xl transition cursor-pointer ${
                 p.id === activePet.id
                   ? 'bg-[var(--primary)]/10 border border-[var(--primary)]/20 text-[var(--primary)] font-bold shadow-2xs'
                   : 'text-slate-600 hover:bg-slate-50'
               }`}
             >
-              <img
-                src={p.avatarUrl}
-                alt={p.name}
-                className="w-6 h-6 rounded-full object-cover"
-              />
+              <PetAvatar src={p.avatarUrl} name={p.name} size="xs" />
               <span className="text-xs">{p.name}</span>
             </button>
           ))}
@@ -140,20 +136,14 @@ export function PetProfileView({ routePetId }: PetProfileViewProps) {
       <Card className="space-y-4">
         <div className="flex items-start justify-between">
           <div className="flex items-center gap-3.5">
-            <div className="relative group cursor-pointer" onClick={() => setIsPhotoUploadOpen(true)}>
-              <img
-                src={activePet.avatarUrl}
-                alt={activePet.name}
-                className="w-20 h-20 rounded-3xl object-cover ring-4 ring-[var(--primary)]/20 shadow-md group-hover:opacity-90 transition"
-              />
-              <button
-                type="button"
-                className="absolute -bottom-1.5 -right-1.5 w-7 h-7 rounded-full bg-[var(--primary)] text-white flex items-center justify-center shadow-md ring-2 ring-white hover:scale-110 active:scale-95 transition"
-                title="Upload pet photo"
-              >
-                <Camera className="w-3.5 h-3.5" />
-              </button>
-            </div>
+            <PetAvatar
+              src={activePet.avatarUrl}
+              name={activePet.name}
+              size="2xl"
+              onAddImage={() => setIsPhotoUploadOpen(true)}
+              showAddOverlay={true}
+              shape="rounded"
+            />
             <div>
               <div className="flex items-center gap-2 flex-wrap">
                 <h1 className="font-heading font-black text-2xl text-slate-900">

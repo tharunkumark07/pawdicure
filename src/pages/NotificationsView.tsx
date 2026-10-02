@@ -12,6 +12,7 @@ import {
   Activity,
   ArrowRight,
 } from 'lucide-react';
+import { EmptyState } from '../components/ui/EmptyState';
 
 export function NotificationsView() {
   const {
@@ -172,21 +173,11 @@ export function NotificationsView() {
       <div className="space-y-2.5">
         <AnimatePresence mode="popLayout">
           {filtered.length === 0 ? (
-            <motion.div
-              layout
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.95 }}
-              className="bg-[var(--card-bg)] p-8 rounded-3xl border border-dashed border-[var(--card-border)] text-center space-y-2"
-            >
-              <Bell className="w-10 h-10 text-[var(--text-muted)] opacity-30 mx-auto" />
-              <h3 className="font-heading font-bold text-sm text-[var(--text)]">
-                No notifications here
-              </h3>
-              <p className="text-xs text-[var(--text-muted)]">
-                You are completely caught up on your pet care routines!
-              </p>
-            </motion.div>
+            <EmptyState
+              icon={Bell}
+              title="You're all caught up"
+              description="No unread alerts or notifications. You are on top of your pet care routines!"
+            />
           ) : (
             filtered.map((n, i) => (
               <motion.div

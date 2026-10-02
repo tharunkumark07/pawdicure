@@ -2,8 +2,9 @@
 
 @layer base {
   :root {
-    --font-outfit: 'Outfit', sans-serif;
-    --font-sans: 'Plus Jakarta Sans', sans-serif;
+    --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    --font-heading: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    --font-outfit: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
     --primary: #ff6b4a;
     --primary-rgb: 255, 107, 74;
     --primary-light: rgba(255, 107, 74, 0.1);
@@ -93,23 +94,97 @@
     --card-border: rgba(226, 232, 240, 0.9);
   }
 
-  body {
+  [data-theme='dark'] {
+    --primary: #818cf8;
+    --primary-rgb: 129, 140, 248;
+    --primary-light: rgba(129, 140, 248, 0.15);
+    --primary-border: rgba(129, 140, 248, 0.3);
+    --background: #0f172a;
+    --background-rgb: 15, 23, 42;
+    --background-alt: #1e293b;
+    --text: #f8fafc;
+    --text-rgb: 248, 250, 252;
+    --text-muted: #94a3b8;
+    --card-bg: rgba(30, 41, 59, 0.85);
+    --card-border: rgba(51, 65, 85, 0.8);
+  }
+
+  [data-theme='light'] {
+    --primary: #f97316;
+    --primary-rgb: 249, 115, 22;
+    --primary-light: rgba(249, 115, 22, 0.1);
+    --primary-border: rgba(249, 115, 22, 0.2);
+    --background: #fafafa;
+    --background-rgb: 250, 250, 250;
+    --background-alt: #ffffff;
+    --text: #18181b;
+    --text-rgb: 24, 24, 27;
+    --text-muted: #71717a;
+    --card-bg: rgba(255, 255, 255, 0.95);
+    --card-border: rgba(229, 231, 235, 0.8);
+  }
+
+  html, body {
     font-family: var(--font-sans);
     background-color: var(--background);
     color: var(--text);
     -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
     -webkit-tap-highlight-color: transparent;
     overscroll-behavior-y: none;
-    transition: background-color 1s ease, color 1s ease;
+    letter-spacing: -0.011em;
+    transition: background-color 0.4s ease, color 0.4s ease;
   }
 
-  /* Transition for dynamic theme syncing */
-  div, section, header, nav, button, span, p, h1, h2, h3, h4 {
-    transition: background-color 0.6s ease, border-color 0.6s ease, color 0.6s ease, box-shadow 0.6s ease;
+  /* Global Unified Typography Tokens */
+  h1, h2, h3, h4, h5, h6, .font-heading {
+    font-family: var(--font-heading);
+    letter-spacing: -0.025em;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   }
 
-  h1, h2, h3, h4, .font-heading {
-    font-family: var(--font-outfit);
+  h1 {
+    font-weight: 800;
+  }
+
+  h2 {
+    font-weight: 750;
+  }
+
+  h3 {
+    font-weight: 700;
+  }
+
+  h4 {
+    font-weight: 650;
+  }
+
+  p, span, div, input, textarea, select {
+    font-family: var(--font-sans);
+  }
+
+  /* Distinctive Numbers System for Points, Levels, XP, Vitals */
+  .font-num, .font-numeric {
+    font-family: var(--font-sans);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.02em;
+  }
+
+  /* Micro-Label & Badge Token */
+  .font-label, .font-badge {
+    font-family: var(--font-sans);
+    letter-spacing: 0.05em;
+    font-weight: 700;
+  }
+
+  /* Fast, responsive GPU-accelerated button & interactive transitions */
+  button, a {
+    font-family: var(--font-sans);
+    transition: transform 0.15s cubic-bezier(0.2, 0, 0, 1), background-color 0.18s ease, border-color 0.18s ease, opacity 0.18s ease, box-shadow 0.18s ease;
+  }
+
+  .theme-transition {
+    transition: background-color 0.3s ease, border-color 0.3s ease, color 0.3s ease, box-shadow 0.3s ease;
   }
 }
 
@@ -132,10 +207,24 @@
   scrollbar-width: none;
 }
 
+/* Fast GPU Acceleration Helpers */
+.gpu-layer {
+  transform: translateZ(0);
+  backface-visibility: hidden;
+  perspective: 1000px;
+}
+
+/* Respect user's reduced motion preference */
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
 /* Glossy Black Theme Polish */
 [data-theme='glossy-black'] .bg-\[var\(--primary\)\] {
   box-shadow: 0 4px 14px -2px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.25);
 }
-
-
-

@@ -1,14 +1,14 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useApp } from '../../context/AppContext';
-import { Pet } from '../../types';
+import { PetAvatar } from '../ui/PetAvatar';
 
 interface PetSwitcherProps {
   onPetChange: (petId: string) => void;
 }
 
 export function PetSwitcher({ onPetChange }: PetSwitcherProps) {
-  const { pets, activePetId } = useApp() as any;
+  const { pets, activePetId, navigate } = useApp() as any;
   const [isOpen, setIsOpen] = useState(false);
 
   const petList = Array.isArray(pets) ? pets : Object.values(pets || {});
@@ -19,37 +19,49 @@ export function PetSwitcher({ onPetChange }: PetSwitcherProps) {
       <button 
         type="button"
         onClick={() => setIsOpen(!isOpen)}
-        className="flex items-center gap-2 bg-white rounded-full px-4 py-2 shadow-sm border border-slate-100"
+        className="flex items-center gap-2 bg-[var(--card-bg)] rounded-full px-3 py-1.5 shadow-xs border border-[var(--card-border)] hover:border-[var(--primary)]/30 transition cursor-pointer"
       >
-        <img src={activePet?.avatarUrl || '/placeholder.png'} className="w-8 h-8 rounded-full" alt={activePet?.name} />
-        <span className="font-medium text-slate-800">{activePet?.name}</span>
-        <span className="text-slate-400">▼</span>
+        <PetAvatar src={activePet?.avatarUrl} name={activePet?.name} size="sm" />
+        <span className="font-bold text-xs text-[var(--text)]">{activePet?.name || 'Select Pet'}</span>
+        <span className="text-[10px] text-[var(--text-muted)]">▼</span>
       </button>
 
       <AnimatePresence>
         {isOpen && (
           <motion.div 
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 10 }}
-            className="absolute top-full mt-2 left-0 bg-white rounded-2xl shadow-xl border border-slate-100 p-2 w-64 z-50"
+            initial={{ opacity: 0, y: 8, scale: 0.96 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 8, scale: 0.96 }}
+            transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
+            className="absolute top-full mt-2 left-0 bg-[var(--card-bg)] backdrop-blur-xl rounded-2xl shadow-xl border border-[var(--card-border)] p-2 w-64 z-50 space-y-1"
           >
             {petList.map((pet: any) => (
               <button 
                 type="button"
                 key={pet.id}
                 onClick={() => { onPetChange(pet.id); setIsOpen(false); }}
-                className={`w-full flex items-center gap-3 p-2 rounded-xl ${activePetId === pet.id ? 'bg-orange-50' : 'hover:bg-slate-50'}`}
+                className={`w-full flex items-center gap-3 p-2 rounded-xl transition cursor-pointer ${
+                  activePetId === pet.id ? 'bg-[var(--primary-light)] border border-[var(--primary-border)]' : 'hover:bg-[var(--background-alt)]'
+                }`}
               >
-                <img src={pet.avatarUrl || '/placeholder.png'} className="w-10 h-10 rounded-full" alt={pet.name} />
-                <div className="flex-1 text-left">
-                  <p className="font-medium text-slate-800">{pet.name}</p>
-                  <p className="text-xs text-slate-500">{pet.species}</p>
+                <PetAvatar src={pet.avatarUrl} name={pet.name} size="sm" />
+                <div className="flex-1 text-left min-w-0">
+                  <p className="font-bold text-xs text-[var(--text)] truncate">{pet.name}</p>
+                  <p className="text-[10px] text-[var(--text-muted)]">{pet.species}</p>
                 </div>
-                {activePetId === pet.id && <span className="text-orange-500">✓</span>}
+                {activePetId === pet.id && <span className="text-[var(--primary)] font-bold text-xs">✓</span>}
               </button>
             ))}
-            <button type="button" className="w-full text-left p-2 text-sm text-slate-500 hover:text-orange-500">+ Add another pet</button>
+            <button
+              type="button"
+              onClick={() => {
+                setIsOpen(false);
+                navigate('/pet/profile');
+              }}
+              className="w-full text-center p-2 text-xs font-bold text-[var(--primary)] hover:underline cursor-pointer pt-2 border-t border-[var(--card-border)]"
+            >
+              + Add another pet
+            </button>
           </motion.div>
         )}
       </AnimatePresence>

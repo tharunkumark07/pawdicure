@@ -3,6 +3,7 @@ import { Pet } from '../types';
 import { Copy, ChevronRight, Heart, Sparkles, ShieldCheck } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { motion, AnimatePresence } from 'motion/react';
+import { PetAvatar } from './ui/PetAvatar';
 
 interface PetCardProps {
   pet: Pet;
@@ -153,17 +154,13 @@ export function PetCard({ pet, className = '' }: PetCardProps) {
             }}
             className="relative w-28 h-28 sm:w-32 sm:h-32 rounded-3xl overflow-hidden ring-4 ring-[var(--primary)]/10 shadow-lg shadow-[var(--primary)]/10 transform transition-transform duration-500 group-hover:scale-102"
           >
-            {pet.avatarUrl ? (
-              <img
-                src={pet.avatarUrl}
-                alt={pet.name}
-                className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
-              />
-            ) : (
-              <div className="w-full h-full bg-[var(--primary)]/5 flex items-center justify-center">
-                <span className="text-4xl">🐾</span>
-              </div>
-            )}
+            <PetAvatar
+              src={pet.avatarUrl}
+              name={pet.name}
+              size="2xl"
+              className="w-full h-full border-0 rounded-3xl"
+              shape="rounded"
+            />
             
             {/* Eye Blinks overlay */}
             <motion.div

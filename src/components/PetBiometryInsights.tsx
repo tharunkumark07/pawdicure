@@ -2,6 +2,7 @@ import React from 'react';
 import { Pet } from '../types';
 import { Cpu, Heart, Zap, Scale, ChevronRight } from 'lucide-react';
 import { triggerHaptic } from '../lib/haptics';
+import { safeNumber, formatWeight } from '../lib/formatters';
 
 interface PetBiometryInsightsProps {
   pet: Pet;
@@ -51,7 +52,7 @@ export function PetBiometryInsights({ pet, onNavigate }: PetBiometryInsightsProp
             </div>
             <div className="mt-2">
               <p className="text-sm font-black text-[var(--text)] font-heading">
-                {pet.weight ? `${pet.weight} kg` : '--'}
+                {pet.weight ? formatWeight(pet.weight, pet.species) : '--'}
               </p>
               <p className="text-[10px] text-emerald-600 font-bold mt-0.5">
                 {pet.weight ? 'Stable' : 'No data'}
@@ -75,10 +76,10 @@ export function PetBiometryInsights({ pet, onNavigate }: PetBiometryInsightsProp
             </div>
             <div className="mt-2">
               <p className="text-sm font-black text-[var(--text)] font-heading">
-                {pet.restingBpm > 0 ? `${pet.restingBpm} bpm` : '--'}
+                {safeNumber(pet.restingBpm, 0) > 0 ? `${safeNumber(pet.restingBpm, 0)} bpm` : '--'}
               </p>
               <p className="text-[10px] text-emerald-600 font-bold mt-0.5">
-                {pet.restingBpm > 0 ? 'Optimal' : 'No wearable connected'}
+                {safeNumber(pet.restingBpm, 0) > 0 ? 'Optimal' : 'No wearable connected'}
               </p>
             </div>
           </button>
@@ -99,10 +100,10 @@ export function PetBiometryInsights({ pet, onNavigate }: PetBiometryInsightsProp
             </div>
             <div className="mt-2">
               <p className="text-sm font-black text-[var(--text)] font-heading">
-                {pet.stepsToday ? `${pet.stepsToday} steps` : '--'}
+                {safeNumber(pet.stepsToday, 0) > 0 ? `${safeNumber(pet.stepsToday, 0).toLocaleString()} steps` : '--'}
               </p>
               <p className="text-[10px] text-emerald-600 font-bold mt-0.5">
-                {pet.stepsToday ? 'Active' : 'No data'}
+                {safeNumber(pet.stepsToday, 0) > 0 ? 'Active' : 'No data'}
               </p>
             </div>
           </button>

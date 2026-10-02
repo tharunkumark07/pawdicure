@@ -72,6 +72,8 @@ export const usePetGuide = () => {
   };
 
   const restartGuide = (charId?: string) => {
+    safeStorage.removeItem('pawdicure_guide_completed');
+    safeStorage.removeItem('pawdicure_guide_skipped');
     if (charId) setCharacterId(charId);
     setCurrentStepIndex(0);
     setIsVisible(true);

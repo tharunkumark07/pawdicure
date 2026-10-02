@@ -86,11 +86,17 @@ export function ProfileModal({
           <div className="p-3 rounded-2xl bg-white border border-slate-200 shadow-2xs space-y-2">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <img
-                  src={householdData.userProfile?.avatar || "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=100&q=80"}
-                  alt={householdData.userProfile?.name || "THARUN"}
-                  className="w-8 h-8 rounded-full object-cover"
-                />
+                {householdData.userProfile?.avatar ? (
+                  <img
+                    src={householdData.userProfile?.avatar}
+                    alt={householdData.userProfile?.name || "THARUN"}
+                    className="w-8 h-8 rounded-full object-cover"
+                  />
+                ) : (
+                  <div className="w-8 h-8 rounded-full bg-[var(--primary)]/10 text-[var(--primary)] flex items-center justify-center font-bold text-xs">
+                    {(householdData.userProfile?.name || "T").charAt(0).toUpperCase()}
+                  </div>
+                )}
                 <div>
                   <span className="font-bold text-slate-900 block">{householdData.userProfile?.name || "THARUN"}</span>
                   <span className="text-[10px] text-slate-400">Owner &amp; Admin</span>

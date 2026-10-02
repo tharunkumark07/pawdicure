@@ -29,6 +29,8 @@ import { Pet } from '../types';
 export function SettingsView() {
   const {
     householdData,
+    userProfile,
+    currentUser,
     updateHouseholdSettings,
     forceCloudSync,
     showToast,
@@ -159,6 +161,48 @@ export function SettingsView() {
         <div className="w-10 h-10 rounded-2xl bg-[var(--primary)]/10 text-[var(--primary)] flex items-center justify-center font-bold">
           <SettingsIcon className="w-5 h-5" />
         </div>
+      </div>
+
+      {/* User Profile Card with Avatar & Change Photo Shortcut */}
+      <div className="bg-[var(--card-bg)] p-4 sm:p-5 rounded-3xl border border-[var(--card-border)] shadow-xs flex items-center justify-between gap-3">
+        <div className="flex items-center gap-3.5 min-w-0">
+          <div className="relative shrink-0">
+            <img
+              src={
+                userProfile?.photoURL ||
+                userProfile?.avatar ||
+                currentUser?.photoURL ||
+                'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=500&q=80'
+              }
+              alt={userProfile?.displayName || 'User Avatar'}
+              className="w-12 h-12 rounded-2xl object-cover ring-2 ring-[var(--primary)]/20 shadow-2xs"
+              onError={(e) => {
+                (e.target as HTMLImageElement).src =
+                  'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=500&q=80';
+              }}
+            />
+            <div className="absolute -bottom-1 -right-1 p-1 rounded-full bg-[var(--primary)] text-white shadow-xs">
+              <Sparkles className="w-2.5 h-2.5" />
+            </div>
+          </div>
+          <div className="min-w-0 flex-1">
+            <h2 className="font-heading font-black text-sm text-[var(--text)] truncate">
+              {userProfile?.preferredName || userProfile?.displayName || currentUser?.displayName || 'Pet Parent'}
+            </h2>
+            <p className="text-[11px] text-[var(--text-muted)] truncate">
+              {userProfile?.email || currentUser?.email || 'Caregiver Account'}
+            </p>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => navigate('/profile')}
+          className="px-3.5 py-2 rounded-2xl bg-[var(--primary)] text-white text-xs font-bold hover:opacity-90 transition flex items-center gap-1.5 cursor-pointer shadow-2xs shrink-0"
+        >
+          <User className="w-3.5 h-3.5" />
+          <span>Profile &amp; Photo</span>
+        </button>
       </div>
 
       {/* Pet Management Section */}
