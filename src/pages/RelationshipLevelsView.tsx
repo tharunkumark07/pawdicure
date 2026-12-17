@@ -9,6 +9,7 @@ import {
   Zap,
   CheckCircle2,
 } from 'lucide-react';
+import { BlurImage } from '../components/ui/BlurImage';
 
 export function RelationshipLevelsView() {
   const { activePet, householdData, navigate } = useApp();
@@ -118,7 +119,7 @@ export function RelationshipLevelsView() {
             <div className="flex items-start justify-between">
               <div className="flex items-center gap-3">
                 <div className="relative w-12 h-12 rounded-full overflow-hidden bg-slate-100 border border-slate-200 shadow-2xs shrink-0">
-                  <img
+                  <BlurImage
                     src={lvl.image}
                     alt={lvl.title}
                     className={`w-full h-full object-cover ${lvl.unlocked ? '' : 'grayscale opacity-50'}`}

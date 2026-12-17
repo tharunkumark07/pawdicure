@@ -10,6 +10,7 @@ import {
   ChevronRight,
   Gift,
 } from 'lucide-react';
+import { BlurImage } from '../components/ui/BlurImage';
 
 export function RelationshipRoadmapView() {
   const { activePet, householdData, navigate, showToast } = useApp();
@@ -152,7 +153,7 @@ export function RelationshipRoadmapView() {
                 }`}
               >
                 {m.unlocked ? (
-                  <img
+                  <BlurImage
                     src={m.image}
                     alt={m.title}
                     className="w-full h-full object-cover"
@@ -179,7 +180,7 @@ export function RelationshipRoadmapView() {
                   <div className="flex items-start gap-3">
                     {/* Round Image Badge in Card Header */}
                     <div className="w-10 h-10 rounded-full overflow-hidden shrink-0 border border-slate-200 bg-slate-100 relative shadow-xs">
-                      <img
+                      <BlurImage
                         src={m.image}
                         alt={m.title}
                         className={`w-full h-full object-cover ${m.unlocked ? '' : 'grayscale opacity-50'}`}

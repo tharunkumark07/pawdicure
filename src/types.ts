@@ -299,8 +299,9 @@ export interface CareSettings {
 export interface Pet {
   id: string;
   name: string;
-  species: 'Dog' | 'Cat' | 'Other';
+  species: 'Dog' | 'Cat' | 'Bird' | 'Rabbit' | 'Other';
   breed: string;
+  color?: string;
   dateOfBirth?: string;
   age: string;
   sizeCategory?: 'Tiny' | 'Small' | 'Medium' | 'Large' | 'Giant';
@@ -513,6 +514,10 @@ export interface UserProfile {
   };
   notificationSettings?: NotificationSettings;
   pawPoints?: number;
+  registeredPetsCount?: number;
+  registryNumber?: string;
+  householdId?: string;
+  welcomeBonusClaimed?: boolean;
 }
 
 export interface RedeemedReward {
@@ -526,10 +531,12 @@ export interface RedeemedReward {
 
 export interface HouseholdData {
   householdId: string;
+  ownerUid?: string;
   syncCode: string;
   activePetId: string;
   streakDays: number;
   pawPoints: number;
+  welcomeBonusClaimed?: boolean;
   pets: Record<string, Pet>;
   memories: BondMemory[];
   vaccinationHistory: VaccineRecord[];

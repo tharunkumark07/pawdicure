@@ -12,6 +12,7 @@ import {
   RotateCcw,
 } from 'lucide-react';
 import { processImageFile, PRESET_USER_AVATARS } from '../lib/imageUtils';
+import { BlurImage } from './ui/BlurImage';
 
 interface UserProfilePhotoModalProps {
   isOpen: boolean;
@@ -148,7 +149,7 @@ export function UserProfilePhotoModal({
         {/* Live Avatar Preview */}
         <div className="py-4 flex flex-col items-center justify-center border-b border-slate-100">
           <div className="relative">
-            <img
+            <BlurImage
               src={previewUrl}
               alt="Avatar Preview"
               className="w-24 h-24 sm:w-28 sm:h-28 rounded-full object-cover ring-4 ring-[#ff6b4a]/20 shadow-md transition-all"
@@ -238,7 +239,7 @@ export function UserProfilePhotoModal({
                     }`}
                     title={avatar.name}
                   >
-                    <img
+                    <BlurImage
                       src={avatar.url}
                       alt={avatar.name}
                       className="w-full h-full object-cover transition duration-200 group-hover:scale-105"

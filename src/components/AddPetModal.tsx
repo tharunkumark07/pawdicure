@@ -1,9 +1,11 @@
-import { useState, FormEvent, useRef } from 'react';
-import { X, Sparkles, Dog, Cat, Camera, Upload, RefreshCw, Check } from 'lucide-react';
+import React, { useState, FormEvent, useRef } from 'react';
+import { X, Sparkles, Dog, Cat, Camera, Upload, Check, PawPrint } from 'lucide-react';
 import { Pet } from '../types';
 import { INITIAL_AFFINITY_PILLARS } from '../lib/mockData';
-import { processImageFile, PRESET_PET_AVATARS } from '../lib/imageUtils';
+import { processImageFile } from '../lib/imageUtils';
+import { POPULAR_BREEDS, COAT_COLOR_SWATCHES } from '../lib/petBreeds';
 import { MobileBottomSheet } from './ui/MobileBottomSheet';
+import { BlurImage } from './ui/BlurImage';
 
 interface AddPetModalProps {
   isOpen: boolean;
@@ -13,8 +15,9 @@ interface AddPetModalProps {
 
 export function AddPetModal({ isOpen, onClose, onAddPet }: AddPetModalProps) {
   const [name, setName] = useState('');
-  const [species, setSpecies] = useState<'Dog' | 'Cat' | 'Other'>('Dog');
-  const [breed, setBreed] = useState('');
+  const [species, setSpecies] = useState<'Dog' | 'Cat' | 'Bird' | 'Rabbit' | 'Other'>('Dog');
+  const [breed, setBreed] = useState('Indian Pariah / Indie');
+  const [coatColor, setCoatColor] = useState('Cream/Golden');
   const [age, setAge] = useState('');
   const [weight, setWeight] = useState('');
   const [dateOfBirth, setDateOfBirth] = useState('');
@@ -25,6 +28,8 @@ export function AddPetModal({ isOpen, onClose, onAddPet }: AddPetModalProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   if (!isOpen) return null;
+
+  const filteredBreeds = POPULAR_BREEDS.filter(b => b.species === species);
 
   const handlePhotoUpload = async (file: File) => {
     setIsProcessingPhoto(true);
@@ -62,46 +67,43 @@ export function AddPetModal({ isOpen, onClose, onAddPet }: AddPetModalProps) {
       weight: parsedWeight,
       restingBpm: species === 'Cat' ? 120 : 80,
       mood: 'Curious & Loved 💖',
-      healthStatus: 'Excellent',
-      careScore: 85,
+      healthStatus: 'Registered',
+      careScore: 0,
       level: 1,
       levelTitle: 'New Best Friend',
       xp: 0,
       nextLevelXp: 500,
-      hungerPercent: 40,
+      hungerPercent: 100,
       targetPortionGrams,
-      dailyGramsFed: targetPortionGrams,
+      dailyGramsFed: 0,
       dailyGramsGoal,
-      dailyCaloriesFed: Math.round(targetPortionGrams * 3.44),
+      dailyCaloriesFed: 0,
       dailyCaloriesGoal: dailyKcalGoal,
-      nutritionPercent: Math.min(100, Math.round((targetPortionGrams / dailyGramsGoal) * 100)),
-      lastFed: 'Just now',
-      mealsToday: 1,
-      maxMeals: 3,
-      hydrationPercent: 80,
-      hydrationMl: 300,
-      goalMl: species === 'Cat' ? 250 : 700,
-      pantryKg: 4.0,
-      avatarUrl:
-        avatarUrl ||
-        (species === 'Cat'
-          ? 'https://images.unsplash.com/photo-1514888286974-6c03e2ca1dba?auto=format&fit=crop&w=500&q=80'
-          : 'https://images.unsplash.com/photo-1543466835-00a7907e9de1?auto=format&fit=crop&w=500&q=80'),
+      nutritionPercent: 0,
+      lastFed: 'Not logged yet',
+      mealsToday: 0,
+      maxMeals: species === 'Cat' ? 3 : 2,
+      hydrationPercent: 0,
+      hydrationMl: 0,
+      goalMl: species === 'Cat' ? 250 : Math.round(parsedWeight * 55),
+      pantryKg: 0,
+      avatarUrl: avatarUrl || '',
       gender: 'Male',
       personality: ['Playful', 'Loving', 'Loyal'],
-      vetClinic: 'Bay Paws Clinic • Dr. Elena Rostova',
-      microchipId: '985' + Math.floor(100000000000 + Math.random() * 900000000000),
-      bloodType: species === 'Cat' ? 'Type A' : 'DEA 1.1 Negative',
-      allergies: ['None reported'],
-      medicalConditions: ['None recorded'],
+      vetClinic: 'Not specified',
+      microchipId: 'Not registered',
+      bloodType: 'Not recorded',
+      allergies: [],
+      medicalConditions: [],
       emergencyContact: 'Primary Caregiver',
-      emergencyPhone: '+1 (555) 019-2834',
-      affinityPillars: INITIAL_AFFINITY_PILLARS.map((p) => ({ ...p, level: 1, resonance: 50 })),
-      stepsToday: species === 'Cat' ? 3200 : 7500,
+      emergencyPhone: '',
+      affinityPillars: INITIAL_AFFINITY_PILLARS.map((p) => ({ ...p, level: 1, resonance: 0 })),
+      stepsToday: 0,
       stepsGoal: species === 'Cat' ? 5000 : 10000,
-      caloriesBurned: species === 'Cat' ? 140 : 380,
-      currentMl: species === 'Cat' ? 200 : 600,
-      sleepHours: species === 'Cat' ? 14.0 : 9.5,
+      caloriesBurned: 0,
+      currentMl: 0,
+      sleepHours: 0,
+      streakDays: 0,
     };
 
     onAddPet(newPet);
@@ -120,133 +122,130 @@ export function AddPetModal({ isOpen, onClose, onAddPet }: AddPetModalProps) {
       title={
         <div className="flex items-center gap-2">
           <span>🐾</span>
-          <span>Add Companion Profile</span>
+          <span>Add Companion Profile &amp; Breed</span>
         </div>
       }
       fullHeight={true}
     >
       <form onSubmit={handleSubmit} className="mt-2 space-y-4">
+        {/* Real Photo Upload with Collar-Tag Border */}
+        <div className="flex flex-col items-center justify-center p-4 rounded-3xl bg-[var(--background-alt)] border-2 border-dashed border-[var(--card-border)] space-y-3">
+          <div className="relative w-24 h-24 rounded-full p-1 bg-gradient-to-r from-amber-400 via-[var(--primary)] to-pink-500 shadow-md">
+            <div className="w-full h-full rounded-full overflow-hidden bg-[var(--card-bg)] flex items-center justify-center relative">
+              {avatarUrl ? (
+                <BlurImage src={avatarUrl} alt="Pet preview" className="w-full h-full object-cover" />
+              ) : (
+                <div className="flex flex-col items-center justify-center text-[var(--primary)]">
+                  <PawPrint className="w-8 h-8 opacity-70 mb-1" />
+                  <span className="text-[10px] font-semibold text-[var(--text-muted)]">Collar Tag</span>
+                </div>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              className="absolute bottom-0 right-0 p-2 rounded-full bg-[var(--primary)] text-white shadow-md hover:scale-110 transition cursor-pointer z-10"
+              title="Upload photo"
+            >
+              <Camera className="w-4 h-4" />
+            </button>
+          </div>
+          <input
+            type="file"
+            ref={fileInputRef}
+            onChange={(e) => e.target.files?.[0] && handlePhotoUpload(e.target.files[0])}
+            accept="image/*"
+            className="hidden"
+          />
+          <p className="font-sans text-xs text-[var(--text-muted)] text-center">
+            Upload real photo or keep blank for generated vector portrait
+          </p>
+        </div>
+
         <div>
-          <label className="block text-xs font-bold text-slate-700 mb-1">
+          <label className="block text-xs font-bold text-[var(--text)] mb-1">
             Pet Name
           </label>
-            <input
-              type="text"
-              required
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="e.g. Bella, Oliver, Charlie"
-              className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-800 focus:outline-none focus:border-[#ff6b4a] focus:bg-white transition"
-            />
-          </div>
+          <input
+            type="text"
+            required
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="e.g. Bella, Oliver, Simba"
+            className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--background-alt)] border border-[var(--card-border)] text-xs font-semibold text-[var(--text)] focus:outline-none focus:border-[var(--primary)] transition"
+          />
+        </div>
 
-          {/* Species selector */}
-          <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1.5">
-              Species
-            </label>
-            <div className="grid grid-cols-2 gap-2">
+        {/* Species selector */}
+        <div>
+          <label className="block text-xs font-bold text-[var(--text)] mb-1.5">
+            Species
+          </label>
+          <div className="grid grid-cols-5 gap-1.5">
+            {(['Dog', 'Cat', 'Bird', 'Rabbit', 'Other'] as const).map((s) => (
               <button
+                key={s}
                 type="button"
-                onClick={() => setSpecies('Dog')}
-                className={`py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 border transition ${
-                  species === 'Dog'
-                    ? 'bg-orange-50 border-[#ff6b4a] text-[#ff6b4a]'
-                    : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'
+                onClick={() => setSpecies(s)}
+                className={`py-2 px-1 rounded-xl text-xs font-bold flex flex-col items-center justify-center gap-1 border transition ${
+                  species === s
+                    ? 'bg-[var(--primary)]/15 border-[var(--primary)] text-[var(--primary)] shadow-2xs'
+                    : 'bg-[var(--background-alt)] border-[var(--card-border)] text-[var(--text-muted)] hover:bg-[var(--card-bg)]'
                 }`}
               >
-                <Dog className="w-4 h-4" />
-                <span>Dog</span>
+                <span>{s === 'Dog' ? '🐶' : s === 'Cat' ? '🐱' : s === 'Bird' ? '🦜' : s === 'Rabbit' ? '🐰' : '🐾'}</span>
+                <span className="text-[10px]">{s}</span>
               </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Breed Selector */}
+        <div>
+          <label className="block text-xs font-bold text-[var(--text)] mb-1">
+            Breed
+          </label>
+          <select
+            value={breed}
+            onChange={(e) => setBreed(e.target.value)}
+            className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--background-alt)] border border-[var(--card-border)] text-xs font-semibold text-[var(--text)] focus:outline-none focus:border-[var(--primary)] transition"
+          >
+            {filteredBreeds.map((b) => (
+              <option key={b.name} value={b.name}>
+                {b.name}
+              </option>
+            ))}
+            <option value="Custom Breed">Other / Custom Breed</option>
+          </select>
+        </div>
+
+        {/* Fur / Coat Color Swatch Selector */}
+        <div>
+          <label className="block text-xs font-bold text-[var(--text)] mb-1.5">
+            Fur / Coat Color Swatch
+          </label>
+          <div className="flex items-center gap-2.5 flex-wrap">
+            {COAT_COLOR_SWATCHES.map((swatch) => (
               <button
+                key={swatch.label}
                 type="button"
-                onClick={() => setSpecies('Cat')}
-                className={`py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 border transition ${
-                  species === 'Cat'
-                    ? 'bg-orange-50 border-[#ff6b4a] text-[#ff6b4a]'
-                    : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'
+                onClick={() => setCoatColor(swatch.label)}
+                className={`flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold border transition ${
+                  coatColor === swatch.label
+                    ? 'bg-[var(--primary)]/15 border-[var(--primary)] text-[var(--text)] shadow-xs'
+                    : 'bg-[var(--background-alt)] border-[var(--card-border)] text-[var(--text-muted)]'
                 }`}
               >
-                <Cat className="w-4 h-4" />
-                <span>Cat</span>
+                <span className={`w-4 h-4 rounded-full ${swatch.bg} shrink-0`} />
+                <span>{swatch.label}</span>
               </button>
-            </div>
+            ))}
           </div>
+        </div>
 
-          <div className="grid grid-cols-2 gap-2.5">
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">
-                Breed
-              </label>
-              <input
-                type="text"
-                value={breed}
-                onChange={(e) => setBreed(e.target.value)}
-                placeholder="e.g. Golden, Corgi"
-                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-800 focus:outline-none focus:border-[#ff6b4a] focus:bg-white transition"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">
-                Date of Birth
-              </label>
-              <input
-                type="date"
-                value={dateOfBirth}
-                onChange={(e) => setDateOfBirth(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-800 focus:outline-none focus:border-[#ff6b4a] focus:bg-white transition"
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-2.5">
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">
-                Size Category
-              </label>
-              <select
-                value={sizeCategory}
-                onChange={(e) => setSizeCategory(e.target.value as any)}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-800 focus:outline-none focus:border-[#ff6b4a] focus:bg-white transition"
-              >
-                <option value="Tiny">Tiny</option>
-                <option value="Small">Small</option>
-                <option value="Medium">Medium</option>
-                <option value="Large">Large</option>
-                <option value="Giant">Giant</option>
-              </select>
-            </div>
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">
-                Activity Level
-              </label>
-              <select
-                value={activityLevel}
-                onChange={(e) => setActivityLevel(e.target.value as any)}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-800 focus:outline-none focus:border-[#ff6b4a] focus:bg-white transition"
-              >
-                <option value="Low">Low</option>
-                <option value="Moderate">Moderate</option>
-                <option value="High">High</option>
-              </select>
-            </div>
-          </div>
-
+        <div className="grid grid-cols-2 gap-2.5">
           <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">
-              Age (Optional, for reference)
-            </label>
-            <input
-              type="text"
-              value={age}
-              onChange={(e) => setAge(e.target.value)}
-              placeholder="e.g. 8 months"
-              className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-800 focus:outline-none focus:border-[#ff6b4a] focus:bg-white transition"
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">
+            <label className="block text-xs font-bold text-[var(--text)] mb-1">
               Weight (kg)
             </label>
             <input
@@ -254,97 +253,33 @@ export function AddPetModal({ isOpen, onClose, onAddPet }: AddPetModalProps) {
               step="0.1"
               value={weight}
               onChange={(e) => setWeight(e.target.value)}
-              placeholder="e.g. 14.5"
-              className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-800 focus:outline-none focus:border-[#ff6b4a] focus:bg-white transition"
+              placeholder="e.g. 15.5"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--background-alt)] border border-[var(--card-border)] text-xs font-semibold text-[var(--text)] focus:outline-none focus:border-[var(--primary)] transition"
             />
           </div>
-
-          {/* Pet Photo Upload */}
-          <div className="p-3 bg-orange-50/40 rounded-2xl border border-orange-100/70 space-y-2">
-            <div className="flex items-center justify-between">
-              <label className="block text-xs font-bold text-slate-800">
-                Companion Photo (Optional)
-              </label>
-              {avatarUrl && (
-                <button
-                  type="button"
-                  onClick={() => setAvatarUrl('')}
-                  className="text-[10px] text-slate-400 hover:text-slate-600"
-                >
-                  Reset
-                </button>
-              )}
-            </div>
-
-            <div className="flex items-center gap-3">
-              <input
-                type="file"
-                ref={fileInputRef}
-                accept="image/*"
-                className="hidden"
-                onChange={(e) => {
-                  if (e.target.files && e.target.files[0]) {
-                    handlePhotoUpload(e.target.files[0]);
-                  }
-                }}
-              />
-
-              <div
-                onClick={() => fileInputRef.current?.click()}
-                className="w-14 h-14 rounded-2xl bg-white border border-dashed border-orange-200 flex items-center justify-center cursor-pointer overflow-hidden shrink-0 shadow-2xs hover:border-[#ff6b4a]"
-              >
-                {avatarUrl ? (
-                  <img src={avatarUrl} alt="Pet preview" className="w-full h-full object-cover" />
-                ) : isProcessingPhoto ? (
-                  <RefreshCw className="w-5 h-5 text-[#ff6b4a] animate-spin" />
-                ) : (
-                  <Camera className="w-5 h-5 text-[#ff6b4a]" />
-                )}
-              </div>
-
-              <div className="flex-1">
-                <button
-                  type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  disabled={isProcessingPhoto}
-                  className="px-3 py-1.5 rounded-xl bg-white border border-slate-200 hover:border-orange-300 text-slate-800 text-xs font-bold flex items-center gap-1.5 shadow-2xs transition"
-                >
-                  <Upload className="w-3.5 h-3.5 text-[#ff6b4a]" />
-                  <span>{isProcessingPhoto ? 'Processing...' : 'Choose Device Photo'}</span>
-                </button>
-                <p className="text-[10px] text-slate-500 mt-1">
-                  Or pick a matching avatar below:
-                </p>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-1.5 overflow-x-auto pt-1">
-              {PRESET_PET_AVATARS.map((preset, i) => (
-                <button
-                  key={i}
-                  type="button"
-                  onClick={() => setAvatarUrl(preset.url)}
-                  title={preset.name}
-                  className={`w-8 h-8 rounded-xl overflow-hidden shrink-0 border transition ${
-                    avatarUrl === preset.url
-                      ? 'border-[#ff6b4a] ring-2 ring-orange-300'
-                      : 'border-slate-200 hover:border-slate-400'
-                  }`}
-                >
-                  <img src={preset.url} alt={preset.name} className="w-full h-full object-cover" />
-                </button>
-              ))}
-            </div>
+          <div>
+            <label className="block text-xs font-bold text-[var(--text)] mb-1">
+              Date of Birth
+            </label>
+            <input
+              type="date"
+              value={dateOfBirth}
+              onChange={(e) => setDateOfBirth(e.target.value)}
+              className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--background-alt)] border border-[var(--card-border)] text-xs font-semibold text-[var(--text)] focus:outline-none focus:border-[var(--primary)] transition"
+            />
           </div>
+        </div>
 
+        <div className="pt-2">
           <button
             type="submit"
-            className="w-full py-3 rounded-full bg-[#ff6b4a] hover:bg-[#ed4d26] text-white font-heading font-bold text-sm shadow-md transition-all flex items-center justify-center gap-2 active:scale-98"
+            className="w-full py-3.5 rounded-2xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white font-heading font-semibold text-sm shadow-md transition active:scale-95 cursor-pointer flex items-center justify-center gap-2"
           >
             <Sparkles className="w-4 h-4" />
-            <span>Create Profile & Sync</span>
+            <span>Create Companion Profile</span>
           </button>
-        </form>
+        </div>
+      </form>
     </MobileBottomSheet>
   );
 }

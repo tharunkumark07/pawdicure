@@ -42,11 +42,13 @@ PAWdiCURE bridges clinical healthcare and daily lifestyle bonding into a unified
 - **`HomeView.tsx`**: Central command center featuring active pet selection, daily checklist, care streak count, quick-action status pills, and recent timeline.
 - **`HealthView.tsx`**: Medical registry managing vaccine due dates, doctor notes, prescription dosage trackers, and emergency vet finder.
 - **`BiometryView.tsx`**: Analytics dashboard rendering D3 radar charts for 5-pillar health balance and historical weight progression.
-- **`FeedView.tsx`**: Nutrition planner with meal schedules, portion calculators, water intake logs, and food restock alerts.
+- **`FeedView.tsx`**: Nutrition planner with meal schedules, portion calculators, water intake logs, food restock alerts, and the **Veterinary Weight & Nutrition Search Engine**.
 - **`BondView.tsx`**: Emotional connection space with photo memories, milestone tracker, and dynamic vector trophies (`Bone`, `Heart`, `Shield`, `Footprints`).
 - **`RewardsView.tsx`**: Care quest store for redeeming points on pet accessories, discounts, and unlocking care badges.
 
 ### 🧩 Key Reusable Components (`/src/components`)
+- **`AICareInsightsSection.tsx`**: AI-powered Google Search-grounded breed health alerts and dynamic Care Insights widget powered by Gemini 3.8 Flash (`googleSearch` tool) with citation linkouts.
+- **`PetNutritionSearchEngine.tsx`**: Advanced search engine performing real-time metabolic energy ($RER = 70 \times W^{0.75}$, $DER$) and macronutrient computations across pets and breeds.
 - **`RadialQuickCare.tsx` & `QuickCareSheet.tsx`**: Quick 1-tap logging interface for walks, feeding, medication, and bathroom breaks.
 - **`D3RadarChart.tsx` & `D3WeightChart.tsx`**: Pure D3 implementations inside React refs for rendering custom SVG visualizations.
 - **Clinical Modals**: `AddVaccineModal`, `AddMedicationModal`, `AddVetVisitModal`, `AddReminderModal` for full CRUD medical management.
@@ -109,7 +111,44 @@ npx cap open android
 
 ---
 
-## 6. Interview Cheatsheet — High-Yield Q&A
+## 6. Hardware & IoT Integration Architecture (Interview Blueprint)
+
+```
+[IoT Hardware Layer]
+  ├── Smart Pet Collar (ESP32 / BLE / GPS / Accelerometer & Vitals)
+  ├── Smart Pet Feeder & Water Fountain (Load Cells / Flow Meters / ESP8266)
+  └── Smart Scale Mat (Strain Gauge)
+           │
+           ├── (Short-Range: Local Bluetooth LE)
+           │     └──► Mobile App via Capacitor BLE / Web Bluetooth API
+           │
+           └── (Long-Range: WiFi / Cellular / MQTT)
+                 └──► MQTT Broker / Cloud Functions ──► Firestore ──► Real-Time UI
+```
+
+### 📡 1. Target Hardware Devices & Sensors
+* **Smart Pet Collar / Tag (ESP32 / Nordic nRF52):**
+  * *Sensors:* 3-axis Accelerometer/IMU (steps, sleep, active minutes), Temperature & Optical PPG Sensor (heart rate/respiration), GPS module.
+* **Smart Feeder & Water Dispenser:**
+  * *Sensors:* Load cell (HX711) for gram-precision food intake; ultrasonic / IR sensor for water hydration tracking.
+* **Smart Weighing Mat:**
+  * *Sensors:* 4-point strain gauges that automatically log weight whenever the pet steps on the mat.
+
+### 🔌 2. Connectivity Protocols
+1. **Bluetooth Low Energy (BLE - GATT Profile):**
+   * Using `@capacitor-community/bluetooth-le` or Web Bluetooth API.
+   * Mobile app scans for device UUIDs, establishes pairing, and subscribes to notify characteristics (instant real-time stream of heart rate, steps, battery status).
+2. **MQTT / WebSockets over WiFi / Cellular (NB-IoT):**
+   * For stationary devices (feeder, water dispenser, home gateway), telemetry data is sent via lightweight **MQTT packets** (`pawdicure/pet/{petId}/vitals`).
+   * The Node.js Express server or Firebase Cloud Functions consume MQTT events and write directly to Firestore, which immediately triggers the app's `onSnapshot` listeners.
+
+### 🧠 3. Real-Time Processing & Safety Thresholds
+* **Anomaly Detection:** If temperature exceeds 39.5°C (103.1°F) or heart rate spikes during rest, the system triggers push notifications and automatically recommends the nearest emergency vet via `HealthView`.
+* **Zero-Manual Logging:** Feeds, water intake, and exercise automatically update the daily routine checklist, D3 biometry radar, and reward points.
+
+---
+
+## 7. Interview Cheatsheet — High-Yield Q&A
 
 ### Q1: What makes PAWdiCURE technically unique compared to standard CRUD apps?
 > *"It combines complex clinical healthcare records with custom D3.js biometric mathematical visualizations, optimistic offline-first local storage, and gamified engagement loops with custom SVG vector achievement badges."*

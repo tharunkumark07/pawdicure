@@ -33,7 +33,7 @@ export function useElementPosition(targetId: string): ElementPosition {
       }
 
       const currentRect = element.getBoundingClientRect();
-      setPosition({
+      const next: ElementPosition = {
         top: Math.round(currentRect.top),
         left: Math.round(currentRect.left),
         width: Math.round(currentRect.width),
@@ -41,11 +41,22 @@ export function useElementPosition(targetId: string): ElementPosition {
         bottom: Math.round(currentRect.bottom),
         right: Math.round(currentRect.right),
         found: true,
-      });
+      };
+      setPosition((prev) =>
+        prev.top === next.top &&
+        prev.left === next.left &&
+        prev.width === next.width &&
+        prev.height === next.height &&
+        prev.bottom === next.bottom &&
+        prev.right === next.right &&
+        prev.found === next.found
+          ? prev
+          : next
+      );
     } else {
       const fallbackWidth = Math.min(360, window.innerWidth - 32);
       const fallbackLeft = Math.max(16, (window.innerWidth - fallbackWidth) / 2);
-      setPosition({
+      const next: ElementPosition = {
         top: 140,
         left: fallbackLeft,
         width: fallbackWidth,
@@ -53,7 +64,18 @@ export function useElementPosition(targetId: string): ElementPosition {
         bottom: 300,
         right: fallbackLeft + fallbackWidth,
         found: false,
-      });
+      };
+      setPosition((prev) =>
+        prev.top === next.top &&
+        prev.left === next.left &&
+        prev.width === next.width &&
+        prev.height === next.height &&
+        prev.bottom === next.bottom &&
+        prev.right === next.right &&
+        prev.found === next.found
+          ? prev
+          : next
+      );
     }
   }, [targetId]);
 
@@ -66,8 +88,7 @@ export function useElementPosition(targetId: string): ElementPosition {
     window.addEventListener('resize', handleScrollOrResize);
     window.addEventListener('scroll', handleScrollOrResize, true);
 
-    // Continuous smooth sync interval for zero-delay tracking during animations/scroll
-    const syncInterval = setInterval(updatePosition, 30);
+    const syncInterval = setInterval(updatePosition, 120);
 
     return () => {
       clearInterval(syncInterval);

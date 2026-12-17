@@ -17,9 +17,14 @@ import {
   Award,
   Lock,
 } from 'lucide-react';
+import { BlurImage } from '../components/ui/BlurImage';
 
 interface RewardsViewProps {
   pawPoints: number;
+  streakDays?: number;
+  weeklyEarnedPoints?: number;
+  totalRedeemedPoints?: number;
+  todayActiveMinutes?: number;
   wishlist: string[];
   onRedeem: (product: StoreProduct) => void;
   onToggleWishlist: (productId: string) => void;
@@ -28,6 +33,10 @@ interface RewardsViewProps {
 
 export function RewardsView({
   pawPoints,
+  streakDays = 0,
+  weeklyEarnedPoints = 0,
+  totalRedeemedPoints = 0,
+  todayActiveMinutes = 0,
   wishlist,
   onRedeem,
   onToggleWishlist,
@@ -51,16 +60,16 @@ export function RewardsView({
           </div>
           <div className="px-3 py-1 bg-white/20 backdrop-blur-md rounded-full text-xs font-bold flex items-center gap-1.5 shadow-2xs">
             <Flame className="w-4 h-4 text-amber-300 fill-amber-300" />
-            <span>1.25x Streak Boost</span>
+            <span>{streakDays}d Streak</span>
           </div>
         </div>
 
         <div className="mt-4 flex items-center gap-2 text-xs">
           <span className="bg-white/15 px-2.5 py-1 rounded-xl font-medium">
-            Earned this week: +340 pts
+            Earned this week: +{weeklyEarnedPoints.toLocaleString()} pts
           </span>
           <span className="bg-white/15 px-2.5 py-1 rounded-xl font-medium">
-            Total Redeemed: 1,200 pts
+            Total Redeemed: {totalRedeemedPoints.toLocaleString()} pts
           </span>
         </div>
       </div>
@@ -73,7 +82,7 @@ export function RewardsView({
             <span>Daily Missions &amp; Care Achievements</span>
           </h3>
           <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-100">
-            +330 pts possible
+            +115 pts quests
           </span>
         </div>
 
@@ -95,25 +104,25 @@ export function RewardsView({
                   Complete 30-min brisk morning walk
                 </div>
                 <div className="text-[11px] text-slate-500 mt-0.5">
-                  34 min logged today • +45 pts reward
+                  {todayActiveMinutes} min logged today • +45 pts reward
                 </div>
               </div>
             </div>
 
             <button
               type="button"
-              disabled={claimedWalk}
+              disabled={claimedWalk || todayActiveMinutes < 30}
               onClick={() => {
                 setClaimedWalk(true);
                 onClaimDailyQuest('walk', 45);
               }}
               className={`px-3 py-1 rounded-xl font-bold text-xs shadow-2xs transition shrink-0 cursor-pointer ${
-                claimedWalk
+                claimedWalk || todayActiveMinutes < 30
                   ? 'bg-emerald-100 text-emerald-800 cursor-default'
                   : 'bg-[#ff6b4a] hover:bg-[#ed4d26] text-white'
               }`}
             >
-              {claimedWalk ? 'Claimed' : 'Claim'}
+              {claimedWalk ? 'Claimed' : todayActiveMinutes >= 30 ? 'Claim' : `${todayActiveMinutes}/30m`}
             </button>
           </div>
 
@@ -183,7 +192,7 @@ export function RewardsView({
                 className="bg-white rounded-3xl border border-slate-100 overflow-hidden shadow-xs flex flex-col justify-between"
               >
                 <div className="h-40 w-full overflow-hidden relative bg-slate-100">
-                  <img
+                  <BlurImage
                     src={prod.image}
                     alt={prod.title}
                     className="w-full h-full object-cover"

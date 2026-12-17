@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   Sparkles,
@@ -14,6 +14,7 @@ import {
   Bot
 } from 'lucide-react';
 import { safeStorage } from '../lib/safeStorage';
+import { BlurImage } from './ui/BlurImage';
 
 interface BuddyIntroProps {
   onComplete: () => void;
@@ -44,17 +45,6 @@ const FEATURE_HIGHLIGHTS = [
 
 export function BuddyIntro({ onComplete, userName, petName }: BuddyIntroProps) {
   const [slide, setSlide] = useState<number>(0);
-  const [isWaving, setIsWaving] = useState(false);
-
-  useEffect(() => {
-    // Wave greeting animation
-    const timer = setTimeout(() => setIsWaving(true), 600);
-    const stopTimer = setTimeout(() => setIsWaving(false), 2600);
-    return () => {
-      clearTimeout(timer);
-      clearTimeout(stopTimer);
-    };
-  }, [slide]);
 
   const handleFinish = () => {
     try {
@@ -103,23 +93,13 @@ export function BuddyIntro({ onComplete, userName, petName }: BuddyIntroProps) {
 
       {/* Center Character Experience */}
       <div className="w-full max-w-md my-auto flex flex-col items-center text-center relative z-10 py-4">
-        {/* Buddy Character Avatar with Breathing & Floating Motion */}
-        <motion.div
-          animate={{
-            y: [0, -8, 0],
-            rotate: isWaving ? [0, -3, 3, -2, 0] : 0
-          }}
-          transition={{
-            y: { duration: 3.2, repeat: Infinity, ease: 'easeInOut' },
-            rotate: { duration: 0.6, repeat: isWaving ? 3 : 0, ease: 'easeInOut' }
-          }}
-          className="relative mb-5"
-        >
+        {/* Buddy Character Avatar */}
+        <div className="relative mb-5">
           {/* Subtle Halo / Badge */}
           <div className="absolute -inset-2 bg-gradient-to-tr from-orange-400/25 via-amber-300/30 to-pink-300/20 rounded-full blur-xl" />
           
           <div className="relative w-44 h-44 sm:w-52 sm:h-52 rounded-full p-2 bg-white/90 shadow-2xl shadow-orange-500/15 border-4 border-orange-100/80 flex items-center justify-center overflow-hidden">
-            <img
+            <BlurImage
               src="/assets/buddy-shepherd.jpg"
               onError={(e) => {
                 // Graceful fallback to buddy transparent or avatar if local server variant
@@ -134,22 +114,17 @@ export function BuddyIntro({ onComplete, userName, petName }: BuddyIntroProps) {
 
             {/* AI Assistant Badge */}
             <div className="absolute bottom-2 bg-slate-900/90 backdrop-blur-md text-white px-3 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider flex items-center gap-1 border border-white/20 shadow-lg">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
               AI Guide
             </div>
           </div>
 
-          {/* Floating Reaction Bubble */}
-          <motion.div
-            initial={{ scale: 0, opacity: 0 }}
-            animate={{ scale: 1, opacity: 1 }}
-            transition={{ delay: 0.4, type: 'spring' }}
-            className="absolute -top-3 -right-2 bg-white px-3 py-1.5 rounded-2xl rounded-bl-xs shadow-lg border border-orange-100 flex items-center gap-1.5 text-xs font-bold text-slate-800"
-          >
+          {/* Static Reaction Bubble */}
+          <div className="absolute -top-3 -right-2 bg-white px-3 py-1.5 rounded-2xl rounded-bl-xs shadow-lg border border-orange-100 flex items-center gap-1.5 text-xs font-bold text-slate-800">
             <span>Woof!</span>
             <span className="text-sm">👋</span>
-          </motion.div>
-        </motion.div>
+          </div>
+        </div>
 
         {/* Dynamic Content Carousel */}
         <AnimatePresence mode="wait">

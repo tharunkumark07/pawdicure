@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import { PawLogo } from './PawLogo';
 import {
@@ -18,12 +19,14 @@ import {
   ChevronLeft,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { safeSessionStorage } from '../lib/safeStorage';
 
 interface SplashAndAuthProps {
-  onComplete: () => void;
+  onComplete: (result?: { onboardingCompleted?: boolean }) => void;
+  skipSplash?: boolean;
 }
 
-export function SplashAndAuth({ onComplete }: SplashAndAuthProps) {
+export function SplashAndAuth({ onComplete, skipSplash = false }: SplashAndAuthProps) {
   const {
     loginUserWithFirebase,
     loginUserWithGoogle,
@@ -35,7 +38,14 @@ export function SplashAndAuth({ onComplete }: SplashAndAuthProps) {
     navigate,
   } = useApp();
 
-  const [phase, setPhase] = useState<'splash' | 'auth'>('splash');
+  const [phase, setPhase] = useState<'splash' | 'auth'>(() => {
+    const justLoggedOut = safeSessionStorage.getItem('pawdicure_just_logged_out') === 'true';
+    if (skipSplash || justLoggedOut) {
+      safeSessionStorage.removeItem('pawdicure_just_logged_out');
+      return 'auth';
+    }
+    return 'splash';
+  });
   const [authMode, setAuthMode] = useState<'signin' | 'signup' | 'forgot'>('signin');
 
   // Form states
@@ -57,6 +67,8 @@ export function SplashAndAuth({ onComplete }: SplashAndAuthProps) {
   const [splashProgress, setSplashProgress] = useState(0);
 
   useEffect(() => {
+    if (phase === 'auth') return;
+
     // Animate the progress bar from 0% to 100%
     const progressInterval = setInterval(() => {
       setSplashProgress((prev) => {
@@ -77,7 +89,7 @@ export function SplashAndAuth({ onComplete }: SplashAndAuthProps) {
       clearInterval(progressInterval);
       clearTimeout(timer);
     };
-  }, []);
+  }, [phase]);
 
   // Email format validator
   const isValidEmail = (str: string) => {
@@ -91,8 +103,8 @@ export function SplashAndAuth({ onComplete }: SplashAndAuthProps) {
     try {
       const res = await loginUserWithGoogle();
       if (res.success) {
-        if (!('redirecting' in res && (res as any).redirecting)) {
-          onComplete();
+        if (!('redirecting' in res && res.redirecting)) {
+          onComplete({ onboardingCompleted: res.onboardingCompleted });
         }
       } else if (res.error) {
         setErrorMessage(res.error);
@@ -127,7 +139,7 @@ export function SplashAndAuth({ onComplete }: SplashAndAuthProps) {
     try {
       const res = await loginUserWithFirebase(cleanEmail, password);
       if (res.success) {
-        onComplete();
+        onComplete({ onboardingCompleted: res.onboardingCompleted });
       } else if (res.error) {
         setPassword('');
         setErrorMessage(res.error);
@@ -178,6 +190,7 @@ export function SplashAndAuth({ onComplete }: SplashAndAuthProps) {
       );
       if (res.success) {
         // Direct new accounts to Onboarding flow
+        onComplete({ onboardingCompleted: false });
         navigate('/onboarding');
       } else if (res.error) {
         setPassword('');
@@ -219,8 +232,8 @@ export function SplashAndAuth({ onComplete }: SplashAndAuthProps) {
     }
   };
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--primary)] text-white overflow-hidden selection:bg-white selection:text-[var(--primary)]">
+  const authOverlay = (
+    <div className="fixed inset-0 z-[250] flex items-center justify-center bg-[var(--primary)] text-white overflow-y-auto selection:bg-white selection:text-[var(--primary)]">
       {/* Background Animated Bokeh Rings */}
       <div className="absolute -top-24 -left-24 w-96 h-96 bg-white/10 rounded-full blur-3xl pointer-events-none" />
       <div className="absolute -bottom-24 -right-24 w-96 h-96 bg-amber-400/20 rounded-full blur-3xl pointer-events-none" />
@@ -242,7 +255,7 @@ export function SplashAndAuth({ onComplete }: SplashAndAuthProps) {
             <div className="w-24 h-24 rounded-3xl bg-white/20 backdrop-blur-md border border-white/40 shadow-2xl flex items-center justify-center p-4 transform rotate-3 animate-bounce">
               <PawLogo className="w-16 h-16 text-white" />
             </div>
-            <div className="absolute -top-2 -right-2 bg-amber-300 text-slate-900 rounded-full p-1.5 shadow-lg animate-spin">
+            <div className="absolute -top-2 -right-2 bg-amber-300 text-slate-900 rounded-full p-1.5 shadow-lg animate-pulse">
               <Sparkles className="w-4 h-4 text-amber-700" />
             </div>
           </div>
@@ -257,12 +270,8 @@ export function SplashAndAuth({ onComplete }: SplashAndAuthProps) {
           </div>
 
           <div className="w-full bg-white/15 backdrop-blur-xs rounded-2xl p-4 border border-white/20 relative shadow-inner space-y-3">
-            <div className="flex items-center justify-between text-2xl animate-pulse">
-              <span className="transform -scale-x-100 animate-bounce delay-75">🐶</span>
-              <span className="text-sm font-bold text-white/90">🐾 🐾</span>
-              <span className="animate-bounce delay-150">🐈</span>
-              <span className="text-sm font-bold text-white/90">🎾</span>
-              <span className="animate-bounce delay-300">🐕</span>
+            <div className="flex items-center justify-center text-sm font-bold text-white/90 gap-2">
+              <span>🐾 Companion Care Workspace</span>
             </div>
 
             <div className="w-full bg-black/20 h-1.5 rounded-full overflow-hidden relative">
@@ -810,4 +819,10 @@ export function SplashAndAuth({ onComplete }: SplashAndAuthProps) {
       </AnimatePresence>
     </div>
   );
+
+  if (typeof document === 'undefined') {
+    return authOverlay;
+  }
+
+  return createPortal(authOverlay, document.body);
 }

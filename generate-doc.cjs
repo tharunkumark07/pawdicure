@@ -523,13 +523,94 @@ async function generateDoc() {
             ],
           }),
 
-          // Section 6: Interview Preparation Q&A
+          // Section 6: Hardware & IoT Integration
           new Paragraph({
             heading: HeadingLevel.HEADING_1,
             spacing: { before: 240, after: 120 },
             children: [
               new TextRun({
-                text: "6. Key Technical Interview Q&A Cheatsheet",
+                text: "6. Hardware & IoT Integration Architecture",
+                bold: true,
+                size: 26,
+                color: primaryColor,
+                font: "Segoe UI",
+              }),
+            ],
+          }),
+
+          new Paragraph({
+            spacing: { after: 100 },
+            children: [
+              new TextRun({
+                text: "Target Hardware Ecosystem & Sensors:",
+                bold: true,
+                size: 22,
+                color: accentColor,
+                font: "Segoe UI",
+              }),
+            ],
+          }),
+          new Paragraph({
+            bullet: { level: 0 },
+            spacing: { after: 60 },
+            children: [
+              new TextRun({ text: "Smart Pet Collar (ESP32 / Nordic nRF52): ", bold: true, size: 21, font: "Segoe UI" }),
+              new TextRun({ text: "Equipped with 3-axis accelerometer for step/activity tracking, optical PPG sensor for vitals (heart rate/pulse), temperature sensor, and GPS for geofencing.", size: 21, font: "Segoe UI" }),
+            ],
+          }),
+          new Paragraph({
+            bullet: { level: 0 },
+            spacing: { after: 60 },
+            children: [
+              new TextRun({ text: "Smart Feeder & Water Fountain: ", bold: true, size: 21, font: "Segoe UI" }),
+              new TextRun({ text: "Utilizes load cells (HX711) for gram-accurate food intake measurement and ultrasonic/IR sensors for tracking daily hydration levels.", size: 21, font: "Segoe UI" }),
+            ],
+          }),
+          new Paragraph({
+            bullet: { level: 0 },
+            spacing: { after: 140 },
+            children: [
+              new TextRun({ text: "Smart Weighing Mat: ", bold: true, size: 21, font: "Segoe UI" }),
+              new TextRun({ text: "Strain-gauge scale mat that automatically streams pet weight measurements into the D3 progression charts whenever the pet steps on it.", size: 21, font: "Segoe UI" }),
+            ],
+          }),
+
+          new Paragraph({
+            spacing: { after: 100 },
+            children: [
+              new TextRun({
+                text: "Communication & Ingestion Protocols:",
+                bold: true,
+                size: 22,
+                color: accentColor,
+                font: "Segoe UI",
+              }),
+            ],
+          }),
+          new Paragraph({
+            bullet: { level: 0 },
+            spacing: { after: 60 },
+            children: [
+              new TextRun({ text: "1. Bluetooth Low Energy (BLE): ", bold: true, size: 21, font: "Segoe UI" }),
+              new TextRun({ text: "Used for direct mobile collar sync via @capacitor-community/bluetooth-le or Web Bluetooth API. Subscribes to standard GATT characteristics for real-time vitals and telemetry.", size: 21, font: "Segoe UI" }),
+            ],
+          }),
+          new Paragraph({
+            bullet: { level: 0 },
+            spacing: { after: 140 },
+            children: [
+              new TextRun({ text: "2. MQTT / WebSockets over WiFi/Cellular: ", bold: true, size: 21, font: "Segoe UI" }),
+              new TextRun({ text: "For remote stationary devices (feeders/home gateways). Publishes telemetry topics (e.g., pawdicure/pet/{id}/telemetry) to an MQTT Broker -> Firestore backend -> Real-time UI updates.", size: 21, font: "Segoe UI" }),
+            ],
+          }),
+
+          // Section 7: Interview Preparation Q&A
+          new Paragraph({
+            heading: HeadingLevel.HEADING_1,
+            spacing: { before: 240, after: 120 },
+            children: [
+              new TextRun({
+                text: "7. Key Technical Interview Q&A Cheatsheet",
                 bold: true,
                 size: 26,
                 color: primaryColor,

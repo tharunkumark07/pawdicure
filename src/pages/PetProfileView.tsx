@@ -14,10 +14,12 @@ import {
   Camera,
   Upload,
   Trash2,
+  Printer,
 } from 'lucide-react';
 import { EditPetProfileModal } from '../components/EditPetProfileModal';
 import { PetPhotoUploadModal } from '../components/PetPhotoUploadModal';
 import { DeletePetModal } from '../components/DeletePetModal';
+import { MedicalReportModal } from '../components/MedicalReportModal';
 import { PetBadgesSection } from '../components/PetBadgesSection';
 import { evaluatePetBadges } from '../lib/badgeSystem';
 import { Pet } from '../types';
@@ -50,6 +52,7 @@ export function PetProfileView({ routePetId }: PetProfileViewProps) {
   const [isEditOpen, setIsEditOpen] = useState(false);
   const [isPhotoUploadOpen, setIsPhotoUploadOpen] = useState(false);
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
+  const [isReportOpen, setIsReportOpen] = useState(false);
 
   const evaluatedBadges = evaluatePetBadges(activePet);
   const unlockedBadges = evaluatedBadges.filter((b) => b.isUnlocked);
@@ -65,21 +68,21 @@ export function PetProfileView({ routePetId }: PetProfileViewProps) {
       gender: 'Female',
       avatarUrl: '',
       mood: 'Happy & Curious 🧸',
-      careScore: 88,
+      careScore: 0,
       level: 1,
       levelTitle: 'New Companion',
       xp: 0,
-      nextLevelXp: 1000,
-      hungerPercent: 50,
-      nutritionPercent: 70,
-      lastFed: 'Just now',
+      nextLevelXp: 500,
+      hungerPercent: 100,
+      nutritionPercent: 0,
+      lastFed: 'Not logged yet',
       mealsToday: 0,
       maxMeals: 3,
-      hydrationPercent: 75,
-      hydrationMl: 400,
-      pantryKg: 4.0,
-      healthStatus: 'Healthy',
-      bloodType: 'Universal',
+      hydrationPercent: 0,
+      hydrationMl: 0,
+      pantryKg: 0,
+      healthStatus: 'Registered',
+      bloodType: 'Not recorded',
       personality: ['Playful', 'Loving'],
       medicalConditions: [],
       targetPortionGrams: 120,
@@ -89,17 +92,18 @@ export function PetProfileView({ routePetId }: PetProfileViewProps) {
       dailyCaloriesGoal: 820,
       goalMl: 800,
       restingBpm: 76,
-      microchipId: '',
-      vetClinic: 'Community Vet Center',
+      microchipId: 'Not registered',
+      vetClinic: 'Not specified',
       emergencyContact: '',
       emergencyPhone: '',
       allergies: [],
-      affinityPillars: activePet.affinityPillars || [],
+      affinityPillars: [],
       stepsToday: 0,
       stepsGoal: 8000,
       caloriesBurned: 0,
       currentMl: 0,
-      sleepHours: 8.0,
+      sleepHours: 0,
+      streakDays: 0,
     };
     addPet(newP);
   };
@@ -281,16 +285,20 @@ export function PetProfileView({ routePetId }: PetProfileViewProps) {
           <div className="flex justify-between py-1.5 border-b border-slate-100">
             <span className="text-slate-500">Last Wellness Checkup</span>
             <span className="font-semibold text-slate-900">
-              {activePet.lastCheckup || '2026-05-18'}
+              {(activePet as any).lastCheckup || 'Not recorded'}
             </span>
           </div>
         </div>
 
-        <div className="pt-2 flex items-center gap-2">
-          <Button variant="secondary" className="flex-1 py-2.5 text-xs h-auto" onClick={() => navigate('/health')}>
+        <div className="pt-2 flex flex-wrap items-center gap-2">
+          <Button variant="secondary" className="flex-1 py-2.5 text-xs h-auto min-h-[42px] whitespace-nowrap" onClick={() => navigate('/health')}>
             Open Medical Chart
           </Button>
-          <Button variant="danger" className="flex-1 py-2.5 text-xs h-auto" onClick={() => navigate('/emergency')}>
+          <Button variant="secondary" className="flex-1 py-2.5 text-xs h-auto min-h-[42px] whitespace-nowrap" onClick={() => setIsReportOpen(true)}>
+            <Printer className="w-3.5 h-3.5" />
+            <span>Export Report</span>
+          </Button>
+          <Button variant="danger" className="flex-1 py-2.5 text-xs h-auto min-h-[42px] whitespace-nowrap" onClick={() => navigate('/emergency')}>
             Emergency Pass
           </Button>
         </div>
@@ -334,6 +342,12 @@ export function PetProfileView({ routePetId }: PetProfileViewProps) {
         isOpen={isDeleteOpen}
         onClose={() => setIsDeleteOpen(false)}
         pet={activePet}
+      />
+
+      <MedicalReportModal
+        isOpen={isReportOpen}
+        onClose={() => setIsReportOpen(false)}
+        petOverride={activePet}
       />
     </div>
   );

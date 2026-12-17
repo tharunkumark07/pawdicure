@@ -77,15 +77,15 @@ export const PetActivityTimeline: React.FC<PetActivityTimelineProps> = ({
     <div className="w-full space-y-4">
       {/* 1. COMPACT DAILY SUMMARY BAR */}
       {showSummaryHeader && (
-        <div className="bg-[var(--card-bg)] border border-[var(--card-border)] rounded-2xl p-4 shadow-2xs">
+        <div className="surface-textured bg-[var(--card-bg)] border border-[var(--card-border)] rounded-2xl p-4 sm:p-5 shadow-2xs">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2">
-              <span className="text-base">🐾</span>
+            <div className="flex items-center gap-2.5">
+              <span className="text-lg">🐾</span>
               <div>
-                <h3 className="text-xs font-black text-[var(--text)] uppercase tracking-wider">
+                <h3 className="font-display text-sm sm:text-base font-bold text-[var(--text)]">
                   {dateLabel}'s Activity Summary
                 </h3>
-                <p className="text-[11px] text-[var(--text-muted)] font-medium">
+                <p className="text-xs text-[var(--text-muted)] font-medium">
                   {activityCount} {activityCount === 1 ? 'entry' : 'entries'} recorded with {pet.name || 'companion'}
                 </p>
               </div>
@@ -94,44 +94,44 @@ export const PetActivityTimeline: React.FC<PetActivityTimelineProps> = ({
             <button
               type="button"
               onClick={onLogActivityClick}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white text-xs font-bold transition shadow-xs cursor-pointer active:scale-95"
+              className="flex items-center gap-1.5 px-3.5 py-2 min-h-[38px] rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white text-xs sm:text-sm font-bold transition shadow-xs cursor-pointer active:scale-95"
             >
-              <Plus className="w-3.5 h-3.5" />
+              <Plus className="w-4 h-4" />
               <span>Log Activity</span>
             </button>
           </div>
 
           {/* Quick Metrics Strip */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mt-3.5 pt-3 border-t border-[var(--card-border)]/60">
-            <div className="flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-[var(--bg)] border border-[var(--card-border)]/40">
-              <Clock className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mt-4 pt-3.5 border-t border-[var(--card-border)]/60">
+            <div className="flex items-center gap-2.5 px-3 py-2 min-h-[54px] rounded-xl bg-[var(--background-alt)] border border-[var(--card-border)]/60">
+              <Clock className="w-4 h-4 text-[var(--primary)] shrink-0" />
               <div>
-                <span className="text-[10px] uppercase font-bold text-[var(--text-muted)] block leading-none">Active Time</span>
-                <span className="text-xs font-black text-[var(--text)]">{totalMinutes} min</span>
+                <span className="text-xs font-bold text-[var(--text-muted)] block leading-tight">Active Time</span>
+                <span className="font-mono text-sm font-extrabold text-[var(--text)]">{totalMinutes} min</span>
               </div>
             </div>
 
-            <div className="flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-[var(--bg)] border border-[var(--card-border)]/40">
-              <Flame className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+            <div className="flex items-center gap-2.5 px-3 py-2 min-h-[54px] rounded-xl bg-[var(--background-alt)] border border-[var(--card-border)]/60">
+              <Flame className="w-4 h-4 text-amber-500 shrink-0" />
               <div>
-                <span className="text-[10px] uppercase font-bold text-[var(--text-muted)] block leading-none">Burned</span>
-                <span className="text-xs font-black text-[var(--text)]">{totalCalories} kcal</span>
+                <span className="text-xs font-bold text-[var(--text-muted)] block leading-tight">Burned</span>
+                <span className="font-mono text-sm font-extrabold text-[var(--text)]">{totalCalories} kcal</span>
               </div>
             </div>
 
-            <div className="flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-[var(--bg)] border border-[var(--card-border)]/40">
-              <Zap className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+            <div className="flex items-center gap-2.5 px-3 py-2 min-h-[54px] rounded-xl bg-[var(--background-alt)] border border-[var(--card-border)]/60">
+              <Zap className="w-4 h-4 text-emerald-500 shrink-0" />
               <div>
-                <span className="text-[10px] uppercase font-bold text-[var(--text-muted)] block leading-none">Intensity</span>
-                <span className="text-xs font-black text-[var(--text)]">{dominantIntensity}</span>
+                <span className="text-xs font-bold text-[var(--text-muted)] block leading-tight">Intensity</span>
+                <span className="text-xs sm:text-sm font-extrabold text-[var(--text)]">{dominantIntensity}</span>
               </div>
             </div>
 
-            <div className="flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-[var(--bg)] border border-[var(--card-border)]/40">
-              <Sparkles className="w-3.5 h-3.5 text-purple-500 shrink-0" />
+            <div className="flex items-center gap-2.5 px-3 py-2 min-h-[54px] rounded-xl bg-[var(--background-alt)] border border-[var(--card-border)]/60">
+              <Sparkles className="w-4 h-4 text-purple-500 shrink-0" />
               <div>
-                <span className="text-[10px] uppercase font-bold text-[var(--text-muted)] block leading-none">XP Earned</span>
-                <span className="text-xs font-black text-[var(--text)]">+{totalXpEarned} XP</span>
+                <span className="text-xs font-bold text-[var(--text-muted)] block leading-tight">XP Earned</span>
+                <span className="font-mono text-sm font-extrabold text-[var(--text)]">+{totalXpEarned} XP</span>
               </div>
             </div>
           </div>
@@ -140,15 +140,15 @@ export const PetActivityTimeline: React.FC<PetActivityTimelineProps> = ({
 
       {/* 2. TIMELINE LIST OR EMPTY STATE */}
       {petActivities.length === 0 ? (
-        <div className="bg-[var(--card-bg)] border border-dashed border-[var(--card-border)] rounded-2xl p-6 sm:p-8 text-center space-y-3">
-          <div className="w-12 h-12 rounded-2xl bg-[var(--primary)]/10 text-[var(--primary)] flex items-center justify-center mx-auto text-xl shadow-2xs">
+        <div className="surface-textured bg-[var(--card-bg)] border border-dashed border-[var(--card-border)] rounded-2xl p-6 sm:p-8 text-center space-y-3">
+          <div className="w-12 h-12 rounded-2xl bg-[var(--primary)]/12 text-[var(--primary)] flex items-center justify-center mx-auto text-2xl shadow-2xs">
             🐾
           </div>
           <div className="space-y-1">
-            <h4 className="text-sm font-bold text-[var(--text)]">
+            <h4 className="font-display text-base font-bold text-[var(--text)]">
               {isTodayView ? 'Nothing logged yet today.' : `No activities logged on ${dateLabel}.`}
             </h4>
-            <p className="text-xs text-[var(--text-muted)] max-w-sm mx-auto">
+            <p className="text-xs sm:text-sm text-[var(--text-muted)] max-w-sm mx-auto leading-relaxed">
               {isTodayView
                 ? `Start ${pet.name || 'your companion'}'s day with a walk, playtime, or meal to keep their care streak going!`
                 : `No activity records were found for this date.`}
@@ -158,7 +158,7 @@ export const PetActivityTimeline: React.FC<PetActivityTimelineProps> = ({
             <button
               type="button"
               onClick={onLogActivityClick}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white text-xs font-bold transition shadow-xs cursor-pointer active:scale-95 mt-2"
+              className="inline-flex items-center gap-2 px-4 py-2.5 min-h-[42px] rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white text-xs sm:text-sm font-bold transition shadow-xs cursor-pointer active:scale-95 mt-2"
             >
               <Plus className="w-4 h-4" />
               <span>Log First Activity</span>
@@ -183,13 +183,13 @@ export const PetActivityTimeline: React.FC<PetActivityTimelineProps> = ({
                 >
                   {/* Timeline node icon */}
                   <div className="absolute -left-6 sm:-left-8 top-3.5 w-6 h-6 rounded-full bg-[var(--card-bg)] border-2 border-[var(--primary)] flex items-center justify-center text-xs shadow-xs z-10">
-                    <span className="text-[11px] leading-none">{activity.icon || meta.emoji}</span>
+                    <span className="text-xs leading-none">{activity.icon || meta.emoji}</span>
                   </div>
 
                   {/* Activity Card */}
                   <div
                     onClick={() => toggleExpand(activity.id)}
-                    className={`bg-[var(--card-bg)] border transition-all rounded-2xl p-4 cursor-pointer shadow-2xs hover:shadow-sm ${
+                    className={`surface-textured bg-[var(--card-bg)] border transition-all rounded-2xl p-4 cursor-pointer shadow-2xs hover:shadow-sm ${
                       isExpanded
                         ? 'border-[var(--primary)]/60 ring-1 ring-[var(--primary)]/20'
                         : 'border-[var(--card-border)] hover:border-[var(--primary)]/30'
@@ -199,20 +199,20 @@ export const PetActivityTimeline: React.FC<PetActivityTimelineProps> = ({
                     <div className="flex items-start justify-between gap-2">
                       <div className="space-y-1 min-w-0">
                         <div className="flex items-center gap-2 flex-wrap">
-                          <span className="text-xs font-black text-[var(--text)] tracking-tight truncate">
+                          <span className="text-sm font-extrabold text-[var(--text)] tracking-tight truncate">
                             {activity.title}
                           </span>
 
                           {activity.durationMinutes && activity.durationMinutes > 0 && (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[var(--primary)]/10 text-[var(--primary)] text-[10px] font-bold">
-                              <Clock className="w-2.5 h-2.5" />
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[var(--primary)]/10 text-[var(--primary)] font-mono text-xs font-bold">
+                              <Clock className="w-3 h-3" />
                               {activity.durationMinutes} min
                             </span>
                           )}
 
                           {activity.intensity && (
                             <span
-                              className={`px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider ${
+                              className={`px-2 py-0.5 rounded text-xs font-bold capitalize ${
                                 activity.intensity === 'high'
                                   ? 'bg-rose-500/10 text-rose-600 dark:text-rose-400'
                                   : activity.intensity === 'light'
@@ -226,13 +226,13 @@ export const PetActivityTimeline: React.FC<PetActivityTimelineProps> = ({
                         </div>
 
                         {/* Subtitle / Timestamp */}
-                        <div className="flex items-center gap-2 text-[11px] text-[var(--text-muted)] font-medium">
-                          <span>{activity.startTime || 'Logged'}</span>
+                        <div className="flex items-center gap-2 text-xs text-[var(--text-muted)] font-medium">
+                          <span className="font-mono">{activity.startTime || 'Logged'}</span>
                           {activity.location && (
                             <>
-                              <span>•</span>
-                              <span className="flex items-center gap-0.5 truncate">
-                                <MapPin className="w-2.5 h-2.5 shrink-0" />
+                              <span>·</span>
+                              <span className="flex items-center gap-1 truncate">
+                                <MapPin className="w-3 h-3 shrink-0" />
                                 {activity.location}
                               </span>
                             </>
@@ -243,13 +243,13 @@ export const PetActivityTimeline: React.FC<PetActivityTimelineProps> = ({
                       {/* Right Tag / Expand Icon */}
                       <div className="flex items-center gap-2 shrink-0">
                         {activity.xpEarned > 0 && (
-                          <span className="px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-[10px] font-black tracking-tight">
+                          <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-mono text-xs font-extrabold tracking-tight">
                             +{activity.xpEarned} XP
                           </span>
                         )}
                         <button
                           type="button"
-                          className="p-1 rounded-lg text-[var(--text-muted)] hover:text-[var(--text)]"
+                          className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--text)]"
                           aria-label={isExpanded ? 'Collapse' : 'Expand'}
                         >
                           {isExpanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
@@ -259,7 +259,7 @@ export const PetActivityTimeline: React.FC<PetActivityTimelineProps> = ({
 
                     {/* Collapsed short note preview if not expanded */}
                     {!isExpanded && activity.notes && (
-                      <p className="text-xs text-[var(--text-muted)] line-clamp-1 italic mt-2 pt-2 border-t border-[var(--card-border)]/40">
+                      <p className="text-xs sm:text-sm text-[var(--text-muted)] line-clamp-1 italic mt-2 pt-2 border-t border-[var(--card-border)]/40">
                         "{activity.notes}"
                       </p>
                     )}
@@ -277,11 +277,11 @@ export const PetActivityTimeline: React.FC<PetActivityTimelineProps> = ({
                           {/* Rich Metadata Badges */}
                           <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
                             {activity.startTime && (
-                              <div className="p-2 rounded-xl bg-[var(--bg)] border border-[var(--card-border)]/40">
-                                <span className="text-[10px] text-[var(--text-muted)] uppercase font-bold block">
+                              <div className="p-2.5 rounded-xl bg-[var(--background-alt)] border border-[var(--card-border)]/60">
+                                <span className="text-xs text-[var(--text-muted)] font-bold block">
                                   Time Window
                                 </span>
-                                <span className="font-bold text-[var(--text)]">
+                                <span className="font-mono font-bold text-sm text-[var(--text)]">
                                   {activity.startTime}
                                   {activity.endTime ? ` – ${activity.endTime}` : ''}
                                 </span>
@@ -289,55 +289,55 @@ export const PetActivityTimeline: React.FC<PetActivityTimelineProps> = ({
                             )}
 
                             {activity.calories !== undefined && activity.calories > 0 && (
-                              <div className="p-2 rounded-xl bg-[var(--bg)] border border-[var(--card-border)]/40">
-                                <span className="text-[10px] text-[var(--text-muted)] uppercase font-bold block">
+                              <div className="p-2.5 rounded-xl bg-[var(--background-alt)] border border-[var(--card-border)]/60">
+                                <span className="text-xs text-[var(--text-muted)] font-bold block">
                                   Energy Output
                                 </span>
-                                <span className="font-bold text-amber-600 dark:text-amber-400">
+                                <span className="font-mono font-bold text-sm text-amber-600 dark:text-amber-400">
                                   ~{activity.calories} kcal
                                 </span>
                               </div>
                             )}
 
                             {activity.distanceKm !== undefined && activity.distanceKm > 0 && (
-                              <div className="p-2 rounded-xl bg-[var(--bg)] border border-[var(--card-border)]/40">
-                                <span className="text-[10px] text-[var(--text-muted)] uppercase font-bold block">
+                              <div className="p-2.5 rounded-xl bg-[var(--background-alt)] border border-[var(--card-border)]/60">
+                                <span className="text-xs text-[var(--text-muted)] font-bold block">
                                   Distance
                                 </span>
-                                <span className="font-bold text-[var(--text)]">
+                                <span className="font-mono font-bold text-sm text-[var(--text)]">
                                   {activity.distanceKm} km
                                 </span>
                               </div>
                             )}
 
                             {activity.amountGrams !== undefined && activity.amountGrams > 0 && (
-                              <div className="p-2 rounded-xl bg-[var(--bg)] border border-[var(--card-border)]/40">
-                                <span className="text-[10px] text-[var(--text-muted)] uppercase font-bold block">
+                              <div className="p-2.5 rounded-xl bg-[var(--background-alt)] border border-[var(--card-border)]/60">
+                                <span className="text-xs text-[var(--text-muted)] font-bold block">
                                   Portion Size
                                 </span>
-                                <span className="font-bold text-[var(--text)]">
+                                <span className="font-mono font-bold text-sm text-[var(--text)]">
                                   {activity.amountGrams} g
                                 </span>
                               </div>
                             )}
 
                             {activity.waterMl !== undefined && activity.waterMl > 0 && (
-                              <div className="p-2 rounded-xl bg-[var(--bg)] border border-[var(--card-border)]/40">
-                                <span className="text-[10px] text-[var(--text-muted)] uppercase font-bold block">
+                              <div className="p-2.5 rounded-xl bg-[var(--background-alt)] border border-[var(--card-border)]/60">
+                                <span className="text-xs text-[var(--text-muted)] font-bold block">
                                   Hydration
                                 </span>
-                                <span className="font-bold text-blue-600 dark:text-blue-400">
+                                <span className="font-mono font-bold text-sm text-blue-600 dark:text-blue-400">
                                   +{activity.waterMl} ml
                                 </span>
                               </div>
                             )}
 
                             {activity.medicationName && (
-                              <div className="p-2 rounded-xl bg-[var(--bg)] border border-[var(--card-border)]/40">
-                                <span className="text-[10px] text-[var(--text-muted)] uppercase font-bold block">
+                              <div className="p-2.5 rounded-xl bg-[var(--background-alt)] border border-[var(--card-border)]/60">
+                                <span className="text-xs text-[var(--text-muted)] font-bold block">
                                   Medication
                                 </span>
-                                <span className="font-bold text-[var(--text)]">
+                                <span className="font-bold text-sm text-[var(--text)]">
                                   {activity.medicationName} {activity.medicationDose ? `(${activity.medicationDose})` : ''}
                                 </span>
                               </div>
@@ -346,11 +346,11 @@ export const PetActivityTimeline: React.FC<PetActivityTimelineProps> = ({
 
                           {/* Full Notes */}
                           {activity.notes && (
-                            <div className="p-2.5 rounded-xl bg-[var(--bg)] border border-[var(--card-border)]/50">
-                              <span className="text-[10px] text-[var(--text-muted)] uppercase font-bold block mb-1">
+                            <div className="p-3 rounded-xl bg-[var(--background-alt)] border border-[var(--card-border)]/60">
+                              <span className="text-xs text-[var(--text-muted)] font-bold block mb-1">
                                 Activity Notes
                               </span>
-                              <p className="text-xs text-[var(--text)] whitespace-pre-wrap leading-relaxed">
+                              <p className="text-xs sm:text-sm text-[var(--text)] whitespace-pre-wrap leading-relaxed">
                                 {activity.notes}
                               </p>
                             </div>
@@ -362,7 +362,7 @@ export const PetActivityTimeline: React.FC<PetActivityTimelineProps> = ({
                               <button
                                 type="button"
                                 onClick={() => onEditActivity(activity)}
-                                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[var(--bg)] hover:bg-[var(--card-border)]/50 text-[var(--text)] text-xs font-bold transition border border-[var(--card-border)] cursor-pointer active:scale-95"
+                                className="flex items-center gap-1.5 px-3.5 py-2 min-h-[38px] rounded-xl bg-[var(--background-alt)] hover:bg-[var(--card-border)]/50 text-[var(--text)] text-xs sm:text-sm font-bold transition border border-[var(--card-border)] cursor-pointer active:scale-95"
                               >
                                 <Edit2 className="w-3.5 h-3.5 text-[var(--primary)]" />
                                 <span>Edit</span>
@@ -373,7 +373,7 @@ export const PetActivityTimeline: React.FC<PetActivityTimelineProps> = ({
                               <button
                                 type="button"
                                 onClick={() => onDeleteActivity(activity)}
-                                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 text-xs font-bold transition border border-rose-500/20 cursor-pointer active:scale-95"
+                                className="flex items-center gap-1.5 px-3.5 py-2 min-h-[38px] rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 text-xs sm:text-sm font-bold transition border border-rose-500/20 cursor-pointer active:scale-95"
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
                                 <span>Delete</span>

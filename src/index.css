@@ -2,9 +2,22 @@
 
 @layer base {
   :root {
-    --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-    --font-heading: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-    --font-outfit: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    --font-display: 'Baloo 2', 'Nunito', sans-serif;
+    --font-sans: 'Nunito', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    --font-heading: 'Baloo 2', 'Nunito', sans-serif;
+    --font-outfit: 'Baloo 2', 'Nunito', sans-serif;
+    --font-mono: 'Nunito', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+
+    /* Responsive Fluid Typography Scale */
+    --text-xs: clamp(0.75rem, 0.72rem + 0.15vw, 0.8125rem);
+    --text-sm: clamp(0.875rem, 0.84rem + 0.18vw, 0.9375rem);
+    --text-base: clamp(1rem, 0.96rem + 0.22vw, 1.125rem);
+    --text-lg: clamp(1.125rem, 1.05rem + 0.35vw, 1.25rem);
+    --text-xl: clamp(1.25rem, 1.14rem + 0.5vw, 1.5rem);
+    --text-2xl: clamp(1.5rem, 1.3rem + 0.85vw, 1.875rem);
+    --text-3xl: clamp(1.875rem, 1.55rem + 1.3vw, 2.375rem);
+    --text-4xl: clamp(2.25rem, 1.8rem + 1.8vw, 3rem);
+
     --primary: #ff6b4a;
     --primary-rgb: 255, 107, 74;
     --primary-light: rgba(255, 107, 74, 0.1);
@@ -14,9 +27,54 @@
     --background-alt: #ffffff;
     --text: #2c1810;
     --text-rgb: 44, 24, 16;
-    --text-muted: #574e4a;
-    --card-bg: rgba(255, 255, 255, 0.9);
-    --card-border: rgba(254, 215, 170, 0.6);
+    --text-muted: #5a4942;
+    --card-bg: rgba(255, 255, 255, 0.94);
+    --card-border: rgba(254, 215, 170, 0.65);
+  }
+
+  [data-theme='morning'] {
+    --primary: #f59e0b;
+    --primary-rgb: 245, 158, 11;
+    --primary-light: rgba(245, 158, 11, 0.12);
+    --primary-border: rgba(245, 158, 11, 0.25);
+    --background: #fffdf5;
+    --background-rgb: 255, 253, 245;
+    --background-alt: #ffffff;
+    --text: #451a03;
+    --text-rgb: 69, 26, 3;
+    --text-muted: #78350f;
+    --card-bg: rgba(255, 255, 255, 0.92);
+    --card-border: rgba(254, 240, 138, 0.7);
+  }
+
+  [data-theme='afternoon'] {
+    --primary: #0284c7;
+    --primary-rgb: 2, 132, 199;
+    --primary-light: rgba(2, 132, 199, 0.12);
+    --primary-border: rgba(2, 132, 199, 0.25);
+    --background: #f0f9ff;
+    --background-rgb: 240, 249, 255;
+    --background-alt: #ffffff;
+    --text: #082f49;
+    --text-rgb: 8, 47, 73;
+    --text-muted: #334155;
+    --card-bg: rgba(255, 255, 255, 0.94);
+    --card-border: rgba(186, 230, 253, 0.7);
+  }
+
+  [data-theme='night'] {
+    --primary: #818cf8;
+    --primary-rgb: 129, 140, 248;
+    --primary-light: rgba(129, 140, 248, 0.2);
+    --primary-border: rgba(129, 140, 248, 0.4);
+    --background: #000000;
+    --background-rgb: 0, 0, 0;
+    --background-alt: #08080c;
+    --text: #ffffff;
+    --text-rgb: 255, 255, 255;
+    --text-muted: #a5b4fc;
+    --card-bg: rgba(12, 12, 20, 0.9);
+    --card-border: rgba(255, 255, 255, 0.14);
   }
 
   [data-theme='forest'] {
@@ -124,67 +182,151 @@
     --card-border: rgba(229, 231, 235, 0.8);
   }
 
+  /* Fluid 16px-18px root sizing for effortless reading across desktop and mobile */
+  html {
+    font-size: 16px;
+  }
+
+  @media (min-width: 768px) {
+    html {
+      font-size: 17px;
+    }
+  }
+
   html, body {
     font-family: var(--font-sans);
+    font-size: var(--text-base);
+    font-weight: 400;
+    font-synthesis: style;
     background-color: var(--background);
     color: var(--text);
+    line-height: 1.6;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     -webkit-tap-highlight-color: transparent;
     overscroll-behavior-y: none;
-    letter-spacing: -0.011em;
+    letter-spacing: -0.003em;
     transition: background-color 0.4s ease, color 0.4s ease;
   }
 
-  /* Global Unified Typography Tokens */
+  [data-theme='night'] body,
+  [data-theme='dark'] body {
+    letter-spacing: 0.006em;
+  }
+
+  /* Expressive Rounded Display & Heading Face (Baloo 2: Bold 700 / SemiBold 600) */
+  .font-display,
   h1, h2, h3, h4, h5, h6, .font-heading {
     font-family: var(--font-heading);
-    letter-spacing: -0.025em;
-    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    letter-spacing: -0.01em;
+    line-height: 1.22;
+    text-wrap: balance;
   }
 
   h1 {
-    font-weight: 800;
-  }
-
-  h2 {
-    font-weight: 750;
-  }
-
-  h3 {
     font-weight: 700;
   }
 
-  h4 {
-    font-weight: 650;
+  h2, h3 {
+    font-weight: 700;
   }
 
-  p, span, div, input, textarea, select {
-    font-family: var(--font-sans);
+  h4, h5, h6 {
+    font-weight: 600;
   }
 
-  /* Distinctive Numbers System for Points, Levels, XP, Vitals */
-  .font-num, .font-numeric {
+  /* Body, Cards & Forms: Nunito (Regular 400 / SemiBold 600) */
+  p, input, textarea, select, label, form {
     font-family: var(--font-sans);
+    line-height: 1.6;
+  }
+
+  p {
+    font-weight: 400;
+  }
+
+  label {
+    font-weight: 600;
+  }
+
+  input, textarea, select {
+    font-weight: 400;
+    font-size: max(1rem, 16px);
+  }
+
+  /* Tabular Numerals for Timers, Prices & Live Clocks (Zero Digit Jitter) */
+  .font-mono, .font-num, .font-numeric, .tabular-nums {
     font-variant-numeric: tabular-nums;
-    letter-spacing: -0.02em;
   }
 
-  /* Micro-Label & Badge Token */
-  .font-label, .font-badge {
+  .font-mono {
     font-family: var(--font-sans);
-    letter-spacing: 0.05em;
-    font-weight: 700;
+    letter-spacing: -0.01em;
   }
 
-  /* Fast, responsive GPU-accelerated button & interactive transitions */
-  button, a {
-    font-family: var(--font-sans);
+  /* Soft Friendly Pet Category Badges */
+  .font-label, .font-badge, .pet-badge {
+    font-family: var(--font-heading);
+    font-size: var(--text-xs);
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    line-height: 1.25;
+  }
+
+  /* Pet-Themed Highlight Pill for Key Hero Words */
+  .pet-highlight-pill {
+    display: inline-block;
+    background-color: rgba(var(--primary-rgb), 0.14);
+    color: var(--primary);
+    padding: 0.04em 0.36em;
+    border-radius: 0.65em;
+  }
+
+  /* Navigation & Buttons: Baloo 2 SemiBold (600) in Warm Title Case */
+  nav, button, a, [role="button"] {
+    font-family: var(--font-heading);
+    font-weight: 600;
+    letter-spacing: 0;
     transition: transform 0.15s cubic-bezier(0.2, 0, 0, 1), background-color 0.18s ease, border-color 0.18s ease, opacity 0.18s ease, box-shadow 0.18s ease;
+  }
+
+  nav *, button > span, a > span, [role="button"] > span {
+    font-family: inherit;
+  }
+
+  button p, [role="button"] p {
+    font-family: var(--font-sans);
   }
 
   .theme-transition {
     transition: background-color 0.3s ease, border-color 0.3s ease, color 0.3s ease, box-shadow 0.3s ease;
+  }
+}
+
+/* Tactile Paper-Grain & Fine Surface Textures (inside @layer components so utility classes like fixed win) */
+@layer components {
+  .surface-textured {
+    position: relative;
+    background-image:
+      radial-gradient(120% 80% at 10% 0%, rgba(var(--primary-rgb), 0.045) 0%, transparent 55%),
+      url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.032'/%3E%3C/svg%3E");
+    box-shadow:
+      0 6px 24px -6px rgba(var(--primary-rgb), 0.08),
+      inset 0 1px 0 rgba(255, 255, 255, 0.55);
+  }
+
+  [data-theme='night'] .surface-textured,
+  [data-theme='dark'] .surface-textured {
+    background-image:
+      radial-gradient(120% 80% at 10% 0%, rgba(var(--primary-rgb), 0.12) 0%, transparent 55%),
+      url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.045'/%3E%3C/svg%3E");
+    box-shadow:
+      0 10px 30px -8px rgba(0, 0, 0, 0.8),
+      inset 0 1px 0 rgba(255, 255, 255, 0.09);
+  }
+
+  .app-shell-textured {
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 240 240' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)' opacity='0.025'/%3E%3C/svg%3E");
   }
 }
 
@@ -214,6 +356,52 @@
   perspective: 1000px;
 }
 
+/* Theme-Aware Premium Shimmer Skeletons */
+@keyframes skeletonShimmer {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+.skeleton-shimmer {
+  position: relative;
+  overflow: hidden;
+  background-color: rgba(var(--primary-rgb), 0.1);
+}
+
+[data-theme='night'] .skeleton-shimmer,
+[data-theme='dark'] .skeleton-shimmer {
+  background-color: rgba(var(--primary-rgb), 0.18);
+}
+
+.skeleton-shimmer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.58) 50%,
+    transparent 100%
+  );
+  animation: skeletonShimmer 1.3s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  will-change: transform;
+}
+
+[data-theme='night'] .skeleton-shimmer::after,
+[data-theme='dark'] .skeleton-shimmer::after {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(var(--primary-rgb), 0.26) 50%,
+    transparent 100%
+  );
+}
+
 /* Respect user's reduced motion preference */
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after {
@@ -222,9 +410,109 @@
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+
+  .skeleton-shimmer::after {
+    animation: none !important;
+    display: none !important;
+  }
 }
 
 /* Glossy Black Theme Polish */
 [data-theme='glossy-black'] .bg-\[var\(--primary\)\] {
   box-shadow: 0 4px 14px -2px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+
+/* Double-Colored Outlined Typography (Pet-Themed Clock & Temperature) */
+.double-outline-outer {
+  -webkit-text-stroke: 6.5px var(--text);
+  color: var(--text);
+  paint-order: stroke fill;
+}
+
+.double-outline-inner {
+  -webkit-text-stroke: 3.25px #ffffff;
+  color: #ffffff;
+  paint-order: stroke fill;
+}
+
+[data-theme='night'] .double-outline-outer,
+[data-theme='dark'] .double-outline-outer {
+  -webkit-text-stroke: 6.5px #e0e7ff;
+  color: #e0e7ff;
+}
+
+[data-theme='night'] .double-outline-inner,
+[data-theme='dark'] .double-outline-inner {
+  -webkit-text-stroke: 3.25px #0b0f19;
+  color: #0b0f19;
+}
+
+/* Progressive Blur-Up Image Loading */
+.blur-image-base {
+  transition: filter 520ms cubic-bezier(0.22, 1, 0.36, 1), opacity 420ms ease-out, transform 300ms ease;
+}
+
+.blur-image-loading {
+  filter: blur(18px);
+  opacity: 0.6;
+  background-color: rgba(var(--primary-rgb), 0.1);
+  will-change: filter, opacity;
+}
+
+.blur-image-loaded {
+  will-change: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .blur-image-loading {
+    filter: none;
+    opacity: 0.85;
+  }
+  .blur-image-base {
+    transition: opacity 180ms ease-out;
+  }
+}
+
+/* Formatted Printable Vaccine Passport & Medical Report Styles */
+@media print {
+  @page {
+    size: letter;
+    margin: 12mm;
+  }
+
+  html, body {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    font-size: 12pt !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .blur-image-loading {
+    filter: none !important;
+    opacity: 1 !important;
+  }
+
+  /* Hide the interactive app shell and everything outside the printable report portal */
+  body > *:not(.printable-medical-report-portal) {
+    display: none !important;
+  }
+
+  .printable-medical-report-portal {
+    position: static !important;
+    inset: auto !important;
+    display: block !important;
+    background: #ffffff !important;
+    overflow: visible !important;
+    height: auto !important;
+  }
+
+  #printable-medical-report-sheet {
+    box-shadow: none !important;
+    border: none !important;
+    border-radius: 0 !important;
+    padding: 0 !important;
+    max-width: none !important;
+    width: 100% !important;
+  }
 }

@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef, ReactNode } from 'react';
 import confetti from 'canvas-confetti';
 import {
   HouseholdData,
@@ -25,26 +25,85 @@ import {
   ScheduledRoutineItem,
   LaunchStage,
 } from '../types';
-import { INITIAL_HOUSEHOLD_DATA, INITIAL_EMPTY_HOUSEHOLD_DATA, INITIAL_PRODUCTS, INITIAL_REWARDS } from '../lib/mockData';
-import { subscribeToHousehold, syncHouseholdToCloud, initFirebaseAuth, db, auth, getUserProfileDoc, createUserProfileDoc, updateUserProfileDoc, sendPasswordReset, sendVerificationEmailToUser, reloadAuthUser, mapAuthErrorMessage, clearUserCachedState, loginWithGoogle, determineInitialRoute, handleRedirectResult } from '../lib/firebase';
+import { INITIAL_EMPTY_HOUSEHOLD_DATA, INITIAL_PRODUCTS, INITIAL_REWARDS, INITIAL_AFFINITY_PILLARS } from '../lib/mockData';
+import {
+  subscribeToHousehold,
+  syncHouseholdToCloud,
+  db,
+  auth,
+  getUserProfileDoc,
+  createUserProfileDoc,
+  updateUserProfileDoc,
+  sendPasswordReset,
+  sendVerificationEmailToUser,
+  reloadAuthUser,
+  mapAuthErrorMessage,
+  clearUserCachedState,
+  loginWithGoogle,
+  determineInitialRoute,
+  handleRedirectResult,
+  allocateRegisteredCompanionNumber,
+  getCachedHouseholdData,
+  cacheHouseholdData,
+  recoverExistingAccountState,
+  OperationType,
+  handleFirestoreError,
+} from '../lib/firebase';
 import { signInWithEmailAndPassword, createUserWithEmailAndPassword, updateProfile, signOut, signInAnonymously, onAuthStateChanged, User } from 'firebase/auth';
 import { dailyCycleService } from '../services/dailyCycleService';
 import { activityService } from '../services/activityService';
 import { routineService } from '../services/routineService';
 import { pawPointsService } from '../services/pawPointsService';
-import { POINT_RULES, getPointsForActivity } from '../data/pointRules';
+import { POINT_RULES } from '../data/pointRules';
 import { getUserLocalDate, getUserLocalTime } from '../lib/timeUtils';
-import { collection, onSnapshot, doc, updateDoc, deleteDoc } from 'firebase/firestore';
+import { doc, setDoc, updateDoc, deleteDoc, onSnapshot } from 'firebase/firestore';
 import { updateDocumentFavicon } from '../lib/favicon';
 import { safeStorage, safeSessionStorage } from '../lib/safeStorage';
 
 const STORAGE_KEY = 'pawdicure_household_state_v2';
 
+function computeDynamicCareScore(pet: Partial<Pet>): number {
+  const gramsGoal = Math.max(1, pet.dailyGramsGoal || 360);
+  const nutritionRatio = Math.min(1, (pet.dailyGramsFed || 0) / gramsGoal);
+  const mlGoal = Math.max(1, pet.goalMl || 750);
+  const hydrationRatio = Math.min(1, (pet.hydrationMl || 0) / mlGoal);
+  const stepsGoal = Math.max(1, pet.stepsGoal || 8000);
+  const activityRatio = Math.min(1, (pet.stepsToday || 0) / stepsGoal);
+  return Math.min(100, Math.round(nutritionRatio * 40 + hydrationRatio * 30 + activityRatio * 30));
+}
+
+function estimateStepsForActivity(type: string, durationMinutes: number, intensity: string = 'moderate'): number {
+  if (!durationMinutes || durationMinutes <= 0) return 0;
+  const factor = intensity === 'high' ? 1.35 : intensity === 'light' ? 0.65 : 1.0;
+  let perMin = 0;
+  switch (type) {
+    case 'walk':
+      perMin = 115;
+      break;
+    case 'exercise':
+    case 'play':
+    case 'indoor_play':
+      perMin = 95;
+      break;
+    case 'outdoor':
+      perMin = 100;
+      break;
+    default:
+      perMin = 0;
+      break;
+  }
+  return Math.round(durationMinutes * perMin * factor);
+}
+
 interface AppContextType {
   launchStage: LaunchStage;
   setLaunchStage: (stage: LaunchStage) => void;
   householdData: HouseholdData;
+  pets: Record<string, Pet>;
+  activePetId: string;
   activePet: Pet;
+  updateHousehold: (fn: (prev: HouseholdData) => HouseholdData) => void;
+  forceCloudSync: () => Promise<boolean>;
   currentRoute: string;
   routeParams: Record<string, string>;
   isSyncing: boolean;
@@ -62,7 +121,7 @@ interface AppContextType {
   
   // Pet Actions
   setActivePetId: (petId: string) => void;
-  addPet: (newPet: Pet) => void;
+  addPet: (newPet: Pet) => Promise<void> | void;
   updatePet: (updatedPet: Pet) => void;
   deletePet: (petId: string) => Promise<void>;
 
@@ -77,6 +136,7 @@ interface AppContextType {
   // Memories
   addMemory: (memory: Omit<BondMemory, 'id' | 'createdAt'>) => void;
   deleteMemory: (id: string) => void;
+  likeMemory: (id: string) => void;
 
   // Health: Vaccines, Meds, Visits
   addVaccine: (vaccine: Omit<VaccineRecord, 'id'>) => void;
@@ -101,15 +161,18 @@ interface AppContextType {
   cartCount: number;
   addToCart: (productOrId: string | StoreProduct, quantity?: number) => void;
   updateCartQty: (productId: string, quantity: number) => void;
+  updateCartQuantity: (productId: string, quantity: number) => void;
   removeFromCart: (productId: string) => void;
   clearCart: () => void;
   toggleWishlist: (productId: string) => void;
   isWishlisted: (productId: string) => boolean;
-  redeemReward: (item: StoreProduct | RewardItem | string) => boolean;
+  redeemReward: (item: StoreProduct | RewardItem | string) => Promise<boolean> | boolean;
   claimDailyQuest: (questId: string, pts: number) => void;
+  claimWelcomeBonus: () => Promise<boolean>;
 
   // Family & Care Activities
   inviteFamilyMember: (member: { name: string; email: string; role: 'Owner' | 'Family Member' | 'Caregiver' }) => void;
+  removeFamilyMember: (memberId: string) => void;
   addCareActivity: (action: string, xp?: number, icon?: string) => void;
   awardPawPoints: (activityType: string, sourceRecordId: string, description?: string) => Promise<void>;
   activities: PetActivityRecord[];
@@ -136,8 +199,16 @@ interface AppContextType {
   isAuthenticated: boolean;
   onboardingCompleted: boolean;
   onboardingStep: number;
-  loginUserWithFirebase: (email: string, password: string) => Promise<{ success: boolean; error?: any }>;
-  loginUserWithGoogle: () => Promise<{ success: boolean; error?: any }>;
+  loginUserWithFirebase: (
+    email: string,
+    password: string
+  ) => Promise<{ success: boolean; onboardingCompleted?: boolean; error?: any }>;
+  loginUserWithGoogle: () => Promise<{
+    success: boolean;
+    onboardingCompleted?: boolean;
+    redirecting?: boolean;
+    error?: any;
+  }>;
   loginUserAnonymously: () => Promise<{ success: boolean; error?: any }>;
   signupUserWithFirebase: (
     email: string,
@@ -187,6 +258,7 @@ interface AppContextType {
   ) => Promise<void>;
   skipRoutineItem: (routineItemId: string, reason?: string) => Promise<void>;
   uncompleteRoutineItem: (routineItemId: string) => Promise<void>;
+  resetRoutineItemExecution: (routineItemId: string) => Promise<void>;
   refreshRoutines: () => Promise<void>;
 
   // Push Notifications State & Operations
@@ -202,17 +274,13 @@ interface AppContextType {
 const AppContext = createContext<AppContextType | null>(null);
 
 export function AppProvider({ children }: { children: ReactNode }) {
-  // Initialize state from localStorage or mock
+  // Initialize strictly with UID-scoped cache or clean 0-value empty state (no fake demo numericals)
   const [householdData, setHouseholdData] = useState<HouseholdData>(() => {
-    try {
-      const saved = safeStorage.getItem(STORAGE_KEY);
-      if (saved) {
-        return JSON.parse(saved);
-      }
-    } catch (e) {
-      console.error('Failed to parse local storage data', e);
+    const uid = auth.currentUser?.uid;
+    if (uid) {
+      return getCachedHouseholdData(uid);
     }
-    return INITIAL_HOUSEHOLD_DATA;
+    return { ...INITIAL_EMPTY_HOUSEHOLD_DATA };
   });
 
   // Routing state
@@ -220,14 +288,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const hash = window.location.hash.replace('#', '');
     return hash || '/home';
   });
-  const [launchStage, setLaunchStage] = useState<LaunchStage>(() => {
-    if (safeSessionStorage.getItem('pawdicure_session')) {
-      return 'APP';
-    }
-    safeSessionStorage.setItem('pawdicure_session', 'true');
-    return 'ENTRY';
-  });
+  const [launchStage, setLaunchStage] = useState<LaunchStage>('AUTH');
   const [routeParams, setRouteParams] = useState<Record<string, string>>({});
+  const signupInProgressRef = useRef<boolean>(false);
 
   const [isSyncing, setIsSyncing] = useState(false);
   const [isOnline, setIsOnline] = useState(true);
@@ -269,41 +332,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
     typeof Notification !== 'undefined' ? Notification.permission : 'default'
   );
 
-  // Notifications state
-  const [notifications, setNotifications] = useState<AppNotification[]>([
-    {
-      id: 'notif-1',
-      title: 'Supper Time Alert',
-      message: 'Milo is due for evening Pacific Salmon supper portion (180g).',
-      timeAgo: '15m ago',
-      type: 'alert',
-      read: false,
-      actionRoute: '/feed',
-      timestamp: Date.now() - 15 * 60 * 1000,
-    },
-    {
-      id: 'notif-2',
-      title: 'DHPP Booster Due Soon',
-      message: 'Core immunization booster window opens in 33 days with Dr. Rostova.',
-      timeAgo: '2h ago',
-      type: 'health',
-      read: false,
-      actionRoute: '/health/vaccinations',
-      timestamp: Date.now() - 2 * 3600 * 1000,
-    },
-    {
-      id: 'notif-3',
-      title: 'Care Streak: 12 Days Unbroken! 🔥',
-      message: 'You earned 50 bonus Paw Points for consistent routine logging.',
-      timeAgo: '1d ago',
-      type: 'reward',
-      read: true,
-      actionRoute: '/rewards',
-      timestamp: Date.now() - 24 * 3600 * 1000,
-    },
-  ]);
+  // Notifications state (starts empty; populated by genuine user actions)
+  const [notifications, setNotifications] = useState<AppNotification[]>([]);
 
-  // Derived active pet
+  // Derived active pet (clean zero values when no pet is registered yet)
   const availablePetIds = Object.keys(householdData.pets || {});
   const activePetId = availablePetIds.includes(householdData.activePetId)
     ? householdData.activePetId
@@ -312,29 +344,48 @@ export function AppProvider({ children }: { children: ReactNode }) {
     id: 'empty',
     name: 'No Companion',
     species: 'Dog',
-    breed: 'None',
-    ageYears: 0,
-    ageMonths: 0,
+    breed: 'Register Companion',
+    age: '0m',
+    gender: 'Unknown',
+    personality: [],
     weight: 0,
     restingBpm: 0,
     careScore: 0,
-    microchipId: 'N/A',
-    vetClinic: 'N/A',
-    emergencyContact: 'N/A',
-    emergencyPhone: 'N/A',
-    avatarUrl: '/buddy-closed.png',
-    xp: 0,
     level: 1,
-    nextLevelXp: 100,
-    pillars: {
-      hygiene: { level: 100, name: 'Hygiene' },
-      nutrition: { level: 100, name: 'Nutrition' },
-      hydration: { level: 100, name: 'Hydration' },
-      activity: { level: 100, name: 'Activity' },
-      medical: { level: 100, name: 'Medical' },
-    },
+    levelTitle: 'New Companion',
+    xp: 0,
+    nextLevelXp: 500,
+    hungerPercent: 100,
+    targetPortionGrams: 0,
+    dailyGramsFed: 0,
+    dailyGramsGoal: 0,
+    dailyCaloriesFed: 0,
+    dailyCaloriesGoal: 0,
+    nutritionPercent: 0,
+    lastFed: 'Not logged yet',
+    mealsToday: 0,
+    maxMeals: 0,
+    hydrationPercent: 0,
+    hydrationMl: 0,
+    goalMl: 0,
+    currentMl: 0,
+    pantryKg: 0,
+    stepsToday: 0,
+    stepsGoal: 0,
+    caloriesBurned: 0,
+    sleepHours: 0,
+    streakDays: 0,
+    healthStatus: 'Awaiting registration',
+    bloodType: 'Not recorded',
+    medicalConditions: [],
+    microchipId: 'Not registered',
+    vetClinic: 'Not specified',
+    emergencyContact: 'Not specified',
+    emergencyPhone: '',
+    avatarUrl: '/buddy-closed.png',
+    affinityPillars: [],
     allergies: [],
-    mood: 'Happy',
+    mood: 'Ready to begin 🐾',
   };
 
   // Sync route with window hash
@@ -366,22 +417,24 @@ export function AppProvider({ children }: { children: ReactNode }) {
         const user = await handleRedirectResult();
         if (user) {
           console.log('Successfully handled redirect login for:', user.email);
-          let profile = await getUserProfileDoc(user.uid);
-          if (!profile) {
-            profile = await createUserProfileDoc(user.uid, {
-              name: user.displayName || 'Pet Parent',
-              displayName: user.displayName || 'Pet Parent',
-              preferredName: user.displayName || 'Pet Parent',
-              email: user.email || '',
-              photoURL: user.photoURL || '',
-              onboardingCompleted: false,
-              onboardingStep: 1,
-            });
+          const recovered = await recoverExistingAccountState(user);
+          setUserProfile(recovered.profile);
+          setHouseholdData(recovered.householdData);
+          setOnboardingCompleted(recovered.onboardingCompleted);
+          if (recovered.onboardingCompleted) {
+            safeStorage.setItem('pawdicure_onboarding_completed', 'true');
+            safeStorage.setItem('hasSeenBuddyWelcome', 'true');
+          } else {
+            safeStorage.removeItem('pawdicure_onboarding_completed');
           }
-          setUserProfile(profile);
-          setOnboardingCompleted(!!profile.onboardingCompleted);
-          const targetRoute = determineInitialRoute(user, profile);
-          showToast(`Welcome to PAWdiCURE, ${user.displayName || 'Pet Parent'}! ✨`, 'success', '🐾');
+          const targetRoute = determineInitialRoute(user, recovered.profile);
+          showToast(
+            recovered.onboardingCompleted
+              ? `Welcome back to PAWdiCURE, ${recovered.profile.preferredName || user.displayName || 'Pet Parent'}! ✨`
+              : `Welcome to PAWdiCURE, ${user.displayName || 'Pet Parent'}! ✨`,
+            'success',
+            '🐾'
+          );
           navigate(targetRoute, { replace: true });
         }
       } catch (err) {
@@ -393,14 +446,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
     processRedirect();
   }, []);
 
-  // Save to localStorage whenever householdData changes
+  // Save UID-scoped cache whenever householdData changes
   useEffect(() => {
-    try {
-      safeStorage.setItem(STORAGE_KEY, JSON.stringify(householdData));
-    } catch (e) {
-      console.warn('Could not save to localStorage', e);
+    if (userId) {
+      cacheHouseholdData(householdData, userId);
     }
-  }, [householdData]);
+  }, [householdData, userId]);
 
   // Real-time Firebase Auth State Manager (Non-Blocking & Fail-Safe)
   useEffect(() => {
@@ -427,38 +478,34 @@ export function AppProvider({ children }: { children: ReactNode }) {
           setIsAuthenticated(true);
 
           try {
-            let profile = await getUserProfileDoc(user.uid);
-            const isAlreadyCompletedLocally = safeStorage.getItem('pawdicure_onboarding_completed') === 'true';
+            const isSignupFlow = signupInProgressRef.current;
+            let userHouseholdId = `household-${user.uid}`;
 
-            if (!profile) {
-              profile = await createUserProfileDoc(user.uid, {
-                name: user.displayName || 'Pet Parent',
-                displayName: user.displayName || 'Pet Parent',
-                preferredName: user.displayName?.split(' ')[0] || 'Pet Parent',
-                email: user.email || '',
-                photoURL: user.photoURL || '',
-                onboardingCompleted: true,
-                onboardingStep: 3,
-                pawPoints: 0,
-              });
-              safeStorage.setItem('pawdicure_onboarding_completed', 'true');
-            } else {
-              updateUserProfileDoc(user.uid, { lastLoginAt: Date.now() });
-              if (profile.onboardingCompleted) {
+            if (!isSignupFlow) {
+              const recovered = await recoverExistingAccountState(user);
+              userHouseholdId = recovered.householdId || userHouseholdId;
+
+              setUserProfile(recovered.profile);
+              setHouseholdData(recovered.householdData);
+              setOnboardingCompleted(recovered.onboardingCompleted);
+              if (recovered.onboardingCompleted) {
                 safeStorage.setItem('pawdicure_onboarding_completed', 'true');
+                safeStorage.setItem('hasSeenBuddyWelcome', 'true');
+              } else {
+                safeStorage.removeItem('pawdicure_onboarding_completed');
               }
-            }
 
-            setUserProfile(profile);
-            const isDone = !!(profile?.onboardingCompleted || isAlreadyCompletedLocally);
-            setOnboardingCompleted(isDone);
-            if (isDone) {
-              safeStorage.setItem('pawdicure_onboarding_completed', 'true');
+              // If we're on /auth and onboarding is complete, redirect to home
+              const currentHash = window.location.hash.replace('#', '') || '/home';
+              if ((currentHash === '/auth' || currentHash === '') && recovered.onboardingCompleted) {
+                navigate('/home', { replace: true });
+              }
             }
 
             // Subscribe to profile doc in real-time
             const userDocRef = doc(db, 'users', user.uid);
-            unsubscribeProfile = onSnapshot(userDocRef, 
+            unsubscribeProfile = onSnapshot(
+              userDocRef,
               (snap) => {
                 if (snap.exists()) {
                   const updatedProfile = snap.data() as UserProfile;
@@ -466,25 +513,36 @@ export function AppProvider({ children }: { children: ReactNode }) {
                   if (updatedProfile.onboardingCompleted) {
                     setOnboardingCompleted(true);
                     safeStorage.setItem('pawdicure_onboarding_completed', 'true');
+                    safeStorage.setItem('hasSeenBuddyWelcome', 'true');
+                  }
+                  if (typeof updatedProfile.pawPoints === 'number') {
+                    setHouseholdData((prev) =>
+                      prev.pawPoints !== updatedProfile.pawPoints
+                        ? { ...prev, pawPoints: updatedProfile.pawPoints! }
+                        : prev
+                    );
                   }
                 }
               },
               (err) => {
-                console.info("[AppContext] Profile subscription offline or restricted:", err.message);
+                console.info('[AppContext] Profile subscription offline or restricted:', err.message);
               }
             );
 
-            // Subscribe to isolated household data for user's UID
-            const userHouseholdId = `household-${user.uid}`;
-            unsubscribeHousehold = subscribeToHousehold(userHouseholdId, (data) => {
-              setHouseholdData(data);
-            });
-
-            // If we're on /auth, redirect to home
-            const currentHash = window.location.hash.replace('#', '') || '/home';
-            if (currentHash === '/auth' || currentHash === '') {
-              navigate('/home', { replace: true });
-            }
+            // Subscribe to recovered household ID for user's UID
+            unsubscribeHousehold = subscribeToHousehold(
+              userHouseholdId,
+              (data) => {
+                setHouseholdData(data);
+                if (Object.keys(data.pets || {}).length > 0) {
+                  setOnboardingCompleted(true);
+                  safeStorage.setItem('pawdicure_onboarding_completed', 'true');
+                  safeStorage.setItem('hasSeenBuddyWelcome', 'true');
+                }
+              },
+              undefined,
+              user.uid
+            );
           } catch (err) {
             console.warn('Error synchronizing active user profile or household:', err);
           }
@@ -498,9 +556,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
           try {
             const userHouseholdId = `household-${user.uid}`;
-            unsubscribeHousehold = subscribeToHousehold(userHouseholdId, (data) => {
-              setHouseholdData(data);
-            });
+            unsubscribeHousehold = subscribeToHousehold(
+              userHouseholdId,
+              (data) => {
+                setHouseholdData(data);
+              },
+              undefined,
+              user.uid
+            );
           } catch (err) {
             console.error('Error starting guest household subscription:', err);
           }
@@ -511,6 +574,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
           setUserId(null);
           setIsAuthenticated(false);
           setOnboardingCompleted(false);
+          setHouseholdData({ ...INITIAL_EMPTY_HOUSEHOLD_DATA });
         }
         setAuthLoading(false);
       });
@@ -519,7 +583,19 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setAuthLoading(false);
     }
 
+    // Safety fallback: ensure authLoading never blocks indefinitely
+    const authTimeout = setTimeout(() => {
+      setAuthLoading((prev) => {
+        if (prev) {
+          console.info('[AppContext] Auth resolution timeout reached, releasing loading screen.');
+          return false;
+        }
+        return false;
+      });
+    }, 1500);
+
     return () => {
+      clearTimeout(authTimeout);
       if (unsubscribeHousehold) unsubscribeHousehold();
       if (unsubscribeProfile) unsubscribeProfile();
       if (unsubscribeAuth) unsubscribeAuth();
@@ -657,24 +733,55 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const saved = safeStorage.getItem('pawdicure_app_theme');
     if (saved) return saved;
     const hour = new Date().getHours();
-    if (hour >= 5 && hour < 12) return 'forest';
-    if (hour >= 12 && hour < 18) return 'royal';
-    return 'sunset';
+    if (hour >= 5 && hour < 12) return 'morning';
+    if (hour >= 12 && hour < 17) return 'afternoon';
+    if (hour >= 17 && hour < 21) return 'sunset';
+    return 'night';
   });
 
   useEffect(() => {
     safeStorage.setItem('pawdicure_app_theme', currentTheme);
     document.documentElement.setAttribute('data-theme', currentTheme);
     const themeStyles: Record<string, { primary: string; background: string; text: string; primaryLight: string; primaryBorder: string; textMuted: string; cardBg: string; cardBorder: string }> = {
-      sunset: { 
-        primary: '#ff6b4a', 
-        background: '#fffaf5', 
-        text: '#2c1810',
-        primaryLight: 'rgba(255, 107, 74, 0.1)',
-        primaryBorder: 'rgba(255, 107, 74, 0.2)',
-        textMuted: '#574e4a',
+      morning: {
+        primary: '#f59e0b',
+        background: '#fffdf5',
+        text: '#451a03',
+        primaryLight: 'rgba(245, 158, 11, 0.12)',
+        primaryBorder: 'rgba(245, 158, 11, 0.25)',
+        textMuted: '#78350f',
         cardBg: 'rgba(255, 255, 255, 0.92)',
-        cardBorder: 'rgba(254, 215, 170, 0.6)'
+        cardBorder: 'rgba(254, 240, 138, 0.7)'
+      },
+      afternoon: {
+        primary: '#0284c7',
+        background: '#f0f9ff',
+        text: '#082f49',
+        primaryLight: 'rgba(2, 132, 199, 0.12)',
+        primaryBorder: 'rgba(2, 132, 199, 0.25)',
+        textMuted: '#334155',
+        cardBg: 'rgba(255, 255, 255, 0.94)',
+        cardBorder: 'rgba(186, 230, 253, 0.7)'
+      },
+      sunset: { 
+        primary: '#f43f5e', 
+        background: '#fff1f2', 
+        text: '#4c0519',
+        primaryLight: 'rgba(244, 63, 94, 0.12)',
+        primaryBorder: 'rgba(244, 63, 94, 0.25)',
+        textMuted: '#881337',
+        cardBg: 'rgba(255, 255, 255, 0.92)',
+        cardBorder: 'rgba(254, 205, 211, 0.75)'
+      },
+      night: {
+        primary: '#818cf8',
+        background: '#000000',
+        text: '#ffffff',
+        primaryLight: 'rgba(129, 140, 248, 0.2)',
+        primaryBorder: 'rgba(129, 140, 248, 0.4)',
+        textMuted: '#cbd5e1',
+        cardBg: 'rgba(12, 12, 20, 0.9)',
+        cardBorder: 'rgba(255, 255, 255, 0.14)'
       },
       forest: { 
         primary: '#059669', 
@@ -717,15 +824,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
         cardBorder: 'rgba(226, 232, 240, 0.9)'
       },
     };
-    const style = themeStyles[currentTheme] || themeStyles.sunset;
+    const style = themeStyles[currentTheme] || themeStyles.morning;
     document.documentElement.style.setProperty('--primary', style.primary);
-    document.documentElement.style.setProperty('--primary-rgb', style.primary.replace('#', '').match(/.{2}/g)?.map(x => parseInt(x, 16)).join(', ') || '255, 107, 74');
+    document.documentElement.style.setProperty('--primary-rgb', style.primary.replace('#', '').match(/.{2}/g)?.map(x => parseInt(x, 16)).join(', ') || '245, 158, 11');
     document.documentElement.style.setProperty('--primary-light', style.primaryLight);
     document.documentElement.style.setProperty('--primary-border', style.primaryBorder);
     document.documentElement.style.setProperty('--background', style.background);
-    document.documentElement.style.setProperty('--background-rgb', style.background.replace('#', '').match(/.{2}/g)?.map(x => parseInt(x, 16)).join(', ') || '255, 250, 245');
+    document.documentElement.style.setProperty('--background-rgb', style.background.replace('#', '').match(/.{2}/g)?.map(x => parseInt(x, 16)).join(', ') || '255, 253, 245');
     document.documentElement.style.setProperty('--text', style.text);
-    document.documentElement.style.setProperty('--text-rgb', style.text.replace('#', '').match(/.{2}/g)?.map(x => parseInt(x, 16)).join(', ') || '44, 24, 16');
+    document.documentElement.style.setProperty('--text-rgb', style.text.replace('#', '').match(/.{2}/g)?.map(x => parseInt(x, 16)).join(', ') || '69, 26, 3');
     document.documentElement.style.setProperty('--text-muted', style.textMuted);
     document.documentElement.style.setProperty('--card-bg', style.cardBg);
     document.documentElement.style.setProperty('--card-border', style.cardBorder);
@@ -735,32 +842,36 @@ export function AppProvider({ children }: { children: ReactNode }) {
     updateDocumentFavicon(style.primary);
   }, [currentTheme]);
 
+  // Sync with Atmospheric changes in real-time
   useEffect(() => {
+    const handleAtmosphereChange = (e: Event) => {
+      const customEvent = e as CustomEvent;
+      const period = customEvent.detail?.period;
+      if (period && ['morning', 'afternoon', 'sunset', 'night'].includes(period)) {
+        setCurrentTheme(period);
+      }
+    };
+
+    window.addEventListener('pawdicure-atmosphere-changed', handleAtmosphereChange);
+
     const timer = setInterval(() => {
-      // Respect user's explicit theme choice if saved
-      if (safeStorage.getItem('pawdicure_app_theme')) return;
+      const saved = safeStorage.getItem('pawdicure_atmosphere_mode');
+      if (saved && saved !== 'auto') return;
       const hour = new Date().getHours();
-      let newTheme = 'sunset';
-      if (hour >= 5 && hour < 12) newTheme = 'forest';
-      else if (hour >= 12 && hour < 18) newTheme = 'royal';
+      let newTheme = 'night';
+      if (hour >= 5 && hour < 12) newTheme = 'morning';
+      else if (hour >= 12 && hour < 17) newTheme = 'afternoon';
+      else if (hour >= 17 && hour < 21) newTheme = 'sunset';
       setCurrentTheme(newTheme);
-    }, 60000);
-    return () => clearInterval(timer);
+    }, 15000);
+
+    return () => {
+      window.removeEventListener('pawdicure-atmosphere-changed', handleAtmosphereChange);
+      clearInterval(timer);
+    };
   }, []);
 
-  // Firebase real-time subscription
-  useEffect(() => {
-    if (!householdData.householdId || !householdData.householdId.trim()) return;
-    const unsubscribe = subscribeToHousehold(
-      householdData.householdId.trim(),
-      (cloudData) => {
-        if (cloudData && cloudData.lastSyncedAt > (householdData.lastSyncedAt || 0)) {
-          setHouseholdData(cloudData);
-        }
-      }
-    );
-    return () => unsubscribe();
-  }, [householdData.householdId]);
+  // Single household subscription managed in onAuthStateChanged above.
 
   // Network online listener
   useEffect(() => {
@@ -853,7 +964,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       };
       // Trigger cloud sync
       setIsSyncing(true);
-      syncHouseholdToCloud(withTimestamp)
+      syncHouseholdToCloud(withTimestamp, userId || undefined)
         .then(() => {
           setIsSyncing(false);
           evaluateAchievements();
@@ -861,6 +972,27 @@ export function AppProvider({ children }: { children: ReactNode }) {
         .catch(() => setIsSyncing(false));
       return withTimestamp;
     });
+  };
+
+  const forceCloudSync = async (): Promise<boolean> => {
+    setIsSyncing(true);
+    try {
+      const payload: HouseholdData = {
+        ...householdData,
+        lastSyncedAt: Date.now(),
+      };
+      const synced = await syncHouseholdToCloud(payload, userId || undefined);
+      setHouseholdData(payload);
+      if (userId) {
+        await reloadUserProfile();
+      }
+      return synced;
+    } catch (err) {
+      console.warn('Manual cloud sync deferred:', err);
+      return false;
+    } finally {
+      setIsSyncing(false);
+    }
   };
 
   // Evaluate achievements on our secure full-stack backend
@@ -923,29 +1055,91 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  const addPet = (newPet: Pet) => {
+  const addPet = async (newPet: Pet) => {
+    let assignedNumber = newPet.applicationNumber;
+    let nextRegisteredCount = userProfile?.registeredPetsCount || Object.keys(householdData.pets || {}).length;
+
+    if (!assignedNumber) {
+      try {
+        const allocated = await allocateRegisteredCompanionNumber(
+          userId || undefined,
+          Object.keys(householdData.pets || {}).length
+        );
+        assignedNumber = allocated.applicationNumber;
+        nextRegisteredCount = allocated.registeredPetsCount;
+      } catch (err) {
+        console.warn('Companion sequential counter fallback:', err);
+        nextRegisteredCount += 1;
+        assignedNumber = `PAW-${String(nextRegisteredCount).padStart(4, '0')}`;
+      }
+    }
+
+    const normalizedPet: Pet = {
+      ...newPet,
+      applicationNumber: assignedNumber,
+      xp: Math.max(0, Math.round(newPet.xp ?? 0)),
+      level: Math.max(1, Math.round(newPet.level || 1)),
+      nextLevelXp: Math.max(100, Math.round(newPet.nextLevelXp || 500)),
+      dailyGramsFed: Math.max(0, Math.round(newPet.dailyGramsFed ?? 0)),
+      dailyCaloriesFed: Math.max(0, Math.round(newPet.dailyCaloriesFed ?? 0)),
+      mealsToday: Math.max(0, Math.round(newPet.mealsToday ?? 0)),
+      hydrationMl: Math.max(0, Math.round(newPet.hydrationMl ?? 0)),
+      currentMl: Math.max(0, Math.round(newPet.currentMl ?? newPet.hydrationMl ?? 0)),
+      hydrationPercent: Math.max(0, Math.round(newPet.hydrationPercent ?? 0)),
+      nutritionPercent: Math.max(0, Math.round(newPet.nutritionPercent ?? 0)),
+      stepsToday: Math.max(0, Math.round(newPet.stepsToday ?? 0)),
+      caloriesBurned: Math.max(0, Math.round(newPet.caloriesBurned ?? 0)),
+      streakDays: Math.max(0, Math.round(newPet.streakDays ?? 0)),
+      careScore: computeDynamicCareScore(newPet),
+    };
+
+    if (userId) {
+      setUserProfile((prev) => (prev ? { ...prev, registeredPetsCount: nextRegisteredCount } : prev));
+      try {
+        await setDoc(doc(db, 'users', userId, 'pets', normalizedPet.id), normalizedPet, { merge: true });
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        if (msg.toLowerCase().includes('permission')) {
+          handleFirestoreError(err, OperationType.WRITE, `users/${userId}/pets/${normalizedPet.id}`);
+        }
+      }
+    }
+
     updateHousehold((prev) => ({
       ...prev,
       pets: {
         ...prev.pets,
-        [newPet.id]: newPet,
+        [normalizedPet.id]: normalizedPet,
       },
-      activePetId: newPet.id,
+      activePetId: normalizedPet.id,
     }));
     triggerConfetti();
-    showToast(`Welcome ${newPet.name} to the PAWdiCURE family!`, 'success', '💖');
-    addCareActivity(`Welcomed new companion ${newPet.name} (${newPet.breed})`, 100);
+    showToast(
+      `Registered ${normalizedPet.name} (${normalizedPet.applicationNumber}) to PAWdiCURE!`,
+      'success',
+      '💖'
+    );
+    addCareActivity(`Registered companion ${normalizedPet.name} (${normalizedPet.applicationNumber})`, 0);
   };
 
   const updatePet = (updatedPet: Pet) => {
+    const withScore: Pet = {
+      ...updatedPet,
+      careScore: computeDynamicCareScore(updatedPet),
+    };
     updateHousehold((prev) => ({
       ...prev,
       pets: {
         ...prev.pets,
-        [updatedPet.id]: updatedPet,
+        [withScore.id]: withScore,
       },
     }));
-    showToast(`Updated profile for ${updatedPet.name}!`, 'success', '✨');
+    if (userId) {
+      setDoc(doc(db, 'users', userId, 'pets', withScore.id), withScore, { merge: true }).catch((err) => {
+        console.warn('Firestore pet update note:', err);
+      });
+    }
+    showToast(`Updated profile for ${withScore.name}!`, 'success', '✨');
   };
 
   const deletePet = async (petId: string) => {
@@ -954,7 +1148,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
     const petName = petToDelete.name;
 
-    // Delete Firestore subcollections/documents if user is authenticated
     if (userId) {
       try {
         const careSettingsRef = doc(db, 'users', userId, 'pets', petId, 'careSettings', 'default');
@@ -966,7 +1159,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
       }
     }
 
-    // Update local state and trigger cloud sync
     updateHousehold((prev) => {
       const updatedPets = { ...prev.pets };
       delete updatedPets[petId];
@@ -988,7 +1180,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         reminders: (prev.reminders || []).filter((rem) => rem.petId !== petId),
         routineTasks: (prev.routineTasks || []).filter((rt) => rt.petId !== petId),
         healthMilestones: (prev.healthMilestones || []).filter((hm) => hm.petId !== petId),
-        documents: (prev.documents || []).filter((doc) => doc.petId !== petId),
+        documents: (prev.documents || []).filter((docItem) => docItem.petId !== petId),
         feedingHistory: (prev.feedingHistory || []).filter((fh) => fh.petId !== petId),
         weightHistory: (prev.weightHistory || []).filter((wh) => wh.petId !== petId),
         careActivities: (prev.careActivities || []).filter((ca) => ca.petId !== petId),
@@ -1000,33 +1192,45 @@ export function AppProvider({ children }: { children: ReactNode }) {
   };
 
   const addXp = (amount: number, reason: string) => {
+    const cleanAmount = Math.max(0, Math.round(amount));
+    if (cleanAmount <= 0 || !activePetId || activePetId === 'empty') return;
+
     let leveledUp = false;
     let newLevel = activePet.level;
+    let updatedPetSnapshot: Pet | null = null;
 
     updateHousehold((prev) => {
-      const pet = { ...prev.pets[prev.activePetId] };
-      const totalXp = pet.xp + amount;
-      let nextThreshold = pet.nextLevelXp;
+      const existingPet = prev.pets[prev.activePetId];
+      if (!existingPet) return prev;
+      const pet = { ...existingPet };
+      const totalXp = (pet.xp || 0) + cleanAmount;
+      const nextThreshold = pet.nextLevelXp || 500;
 
       if (totalXp >= nextThreshold) {
         leveledUp = true;
-        newLevel = pet.level + 1;
+        newLevel = (pet.level || 1) + 1;
         pet.level = newLevel;
         pet.xp = totalXp;
         pet.nextLevelXp = Math.round(nextThreshold * 1.35);
-        pet.careScore = Math.min(100, pet.careScore + 2);
       } else {
         pet.xp = totalXp;
       }
+      pet.careScore = computeDynamicCareScore(pet);
+      updatedPetSnapshot = pet;
 
       return {
         ...prev,
+        currentXp: (prev.currentXp || 0) + cleanAmount,
         pets: {
           ...prev.pets,
           [pet.id]: pet,
         },
       };
     });
+
+    if (userId && updatedPetSnapshot) {
+      setDoc(doc(db, 'users', userId, 'pets', (updatedPetSnapshot as Pet).id), updatedPetSnapshot, { merge: true }).catch(() => {});
+    }
 
     if (leveledUp) {
       triggerConfetti();
@@ -1040,12 +1244,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
         actionRoute: '/relationship/levels',
       });
     } else {
-      showToast(`+${amount} Bond XP: ${reason}`, 'info', '✨');
+      showToast(`+${cleanAmount} Bond XP: ${reason}`, 'info', '✨');
     }
   };
 
   const feedPet = async (grams: number, toppers: string[]) => {
-    const baseKcal = Math.round(grams * 3.44);
+    const cleanGrams = Math.max(0, Math.round(grams));
+    const baseKcal = Math.round(cleanGrams * 3.44);
     const salmonKcal = toppers.some((t) => t.toLowerCase().includes('salmon')) ? 45 : 0;
     const jointKcal = toppers.some((t) => t.toLowerCase().includes('glucosamine')) ? 25 : 0;
     const mealKcal = baseKcal + salmonKcal + jointKcal;
@@ -1053,21 +1258,25 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (userId && activePetId && dailyCycle) {
       const updatedFeeding = {
         ...dailyCycle.feeding,
-        totalGrams: dailyCycle.feeding.totalGrams + grams,
-        totalCalories: dailyCycle.feeding.totalCalories + mealKcal,
+        totalGrams: (dailyCycle.feeding.totalGrams || 0) + cleanGrams,
+        totalCalories: (dailyCycle.feeding.totalCalories || 0) + mealKcal,
       };
-      
+
       await dailyCycleService.updateDailyCycle(userId, activePetId, dailyCycle.date, {
-        feeding: updatedFeeding
+        feeding: updatedFeeding,
       });
       await refreshDailyCycle();
     }
 
+    let persistedPet: Pet | null = null;
+
     updateHousehold((prev) => {
-      const pet = { ...prev.pets[prev.activePetId] };
-      const newDailyGrams = (pet.dailyGramsFed || 0) + grams;
+      const existing = prev.pets[prev.activePetId];
+      if (!existing) return prev;
+      const pet = { ...existing };
+      const newDailyGrams = (pet.dailyGramsFed || 0) + cleanGrams;
       const newDailyKcal = (pet.dailyCaloriesFed || 0) + mealKcal;
-      const targetGoal = pet.dailyGramsGoal || 360;
+      const targetGoal = Math.max(1, pet.dailyGramsGoal || 360);
       const newNutritionPct = Math.min(100, Math.round((newDailyGrams / targetGoal) * 100));
 
       pet.dailyGramsFed = newDailyGrams;
@@ -1076,25 +1285,27 @@ export function AppProvider({ children }: { children: ReactNode }) {
       pet.hungerPercent = Math.max(0, 100 - newNutritionPct);
       pet.mealsToday = (pet.mealsToday || 0) + 1;
       pet.lastFed = 'Just now';
-      pet.pantryKg = Math.max(0, parseFloat(((pet.pantryKg || 5.2) - grams / 1000).toFixed(2)));
+      pet.pantryKg = Math.max(0, parseFloat(((pet.pantryKg || 5.0) - cleanGrams / 1000).toFixed(2)));
+      pet.careScore = computeDynamicCareScore(pet);
 
-      // Boost Nutrition Affinity Pillar
-      pet.affinityPillars = pet.affinityPillars.map((p) => {
+      const pillars = pet.affinityPillars && pet.affinityPillars.length > 0 ? pet.affinityPillars : INITIAL_AFFINITY_PILLARS.map((p) => ({ ...p, level: 1, resonance: 0 }));
+      pet.affinityPillars = pillars.map((p) => {
         if (p.id === 'nutrition') {
-          const res = Math.min(100, p.resonance + Math.max(2, Math.round(grams / 40)));
+          const res = Math.min(100, (p.resonance || 0) + Math.max(2, Math.round(cleanGrams / 40)));
           return { ...p, resonance: res };
         }
         return p;
       });
+      persistedPet = pet;
 
       const newFeedingRecord = {
         id: 'feed-' + Date.now(),
         petId: pet.id,
         time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
         date: 'Today',
-        grams,
+        grams: cleanGrams,
         calories: mealKcal,
-        foodType: 'Pacific Salmon & Sweet Potato',
+        foodType: 'Calibrated Meal',
         toppers,
       };
 
@@ -1108,18 +1319,40 @@ export function AppProvider({ children }: { children: ReactNode }) {
       };
     });
 
+    if (userId && persistedPet) {
+      setDoc(doc(db, 'users', userId, 'pets', (persistedPet as Pet).id), persistedPet, { merge: true }).catch(() => {});
+    }
+
     triggerConfetti();
-    const xp = Math.round(25 + grams / 15);
-    addXp(xp, `Fed +${grams}g meal (+${mealKcal} kcal)`);
-    addCareActivity(`Fed ${activePet.name} +${grams}g meal (+${mealKcal} kcal)`, xp, 'restaurant');
-    awardPawPoints('FEEDING', 'feed-' + Date.now(), `Fed ${activePet.name} +${grams}g meal`);
+    const xp = Math.round(25 + cleanGrams / 15);
+    addXp(xp, `Fed +${cleanGrams}g meal (+${mealKcal} kcal)`);
+    addCareActivity(`Fed ${activePet.name} +${cleanGrams}g meal (+${mealKcal} kcal)`, xp, 'restaurant');
+    awardPawPoints('FEEDING', 'feed-' + Date.now(), `Fed ${activePet.name} +${cleanGrams}g meal`);
   };
 
-  const refreshWater = () => {
+  const refreshWater = async () => {
+    let persistedPet: Pet | null = null;
+    const addedMl = 170;
+
+    if (userId && activePetId && dailyCycle) {
+      const updatedWater = {
+        entries: [...(dailyCycle.water?.entries || []), { amount: addedMl, timestamp: new Date().toISOString() }],
+        totalMl: (dailyCycle.water?.totalMl || 0) + addedMl,
+      };
+      await dailyCycleService.updateDailyCycle(userId, activePetId, dailyCycle.date, { water: updatedWater });
+    }
+
     updateHousehold((prev) => {
-      const pet = { ...prev.pets[prev.activePetId] };
-      pet.hydrationMl = Math.min(pet.goalMl, pet.hydrationMl + 170);
-      pet.hydrationPercent = Math.min(100, Math.round((pet.hydrationMl / pet.goalMl) * 100));
+      const existing = prev.pets[prev.activePetId];
+      if (!existing) return prev;
+      const pet = { ...existing };
+      const goal = Math.max(1, pet.goalMl || 750);
+      const nextMl = Math.min(goal, (pet.hydrationMl || 0) + addedMl);
+      pet.hydrationMl = nextMl;
+      pet.currentMl = nextMl;
+      pet.hydrationPercent = Math.min(100, Math.round((nextMl / goal) * 100));
+      pet.careScore = computeDynamicCareScore(pet);
+      persistedPet = pet;
       return {
         ...prev,
         pets: {
@@ -1128,8 +1361,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
         },
       };
     });
-    addXp(15, 'Smart water fountain refreshed (+170ml)');
-    showToast('Fountain refilled with filtered cool water (+170ml)', 'success', '💧');
+
+    if (userId && persistedPet) {
+      setDoc(doc(db, 'users', userId, 'pets', (persistedPet as Pet).id), persistedPet, { merge: true }).catch(() => {});
+    }
+
+    addXp(15, `Smart water fountain refreshed (+${addedMl}ml)`);
+    showToast(`Fountain refilled with filtered cool water (+${addedMl}ml)`, 'success', '💧');
     awardPawPoints('HYDRATION', 'water-' + Date.now(), 'Refilled fresh water fountain');
   };
 
@@ -1242,6 +1480,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
       memories: prev.memories.filter((m) => m.id !== id),
     }));
     showToast('Memory removed from journal', 'info');
+  };
+
+  const likeMemory = (id: string) => {
+    updateHousehold((prev) => ({
+      ...prev,
+      memories: (prev.memories || []).map((m) =>
+        m.id === id ? { ...m, likes: ((m as any).likes || 0) + 1 } : m
+      ),
+    }));
   };
 
   // Health
@@ -1586,13 +1833,32 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return true;
   };
 
-  const claimDailyQuest = (questId: string, pts: number) => {
+  const claimDailyQuest = (questId: string, _pts: number) => {
+    const todayDate = getUserLocalDate();
+    awardPawPoints('DAILY_QUEST', `quest-${questId}-${todayDate}`, `Claimed daily quest (${questId})`);
+    triggerConfetti();
+  };
+
+  const claimWelcomeBonus = async (): Promise<boolean> => {
+    if (userProfile?.welcomeBonusClaimed || householdData.welcomeBonusClaimed) {
+      showToast('Welcome bonus has already been claimed!', 'info', '🎁');
+      return false;
+    }
+
+    if (userId) {
+      await updateUserProfileDoc(userId, { welcomeBonusClaimed: true });
+      setUserProfile((prev) => (prev ? { ...prev, welcomeBonusClaimed: true } : prev));
+    }
+
     updateHousehold((prev) => ({
       ...prev,
-      pawPoints: prev.pawPoints + pts,
+      welcomeBonusClaimed: true,
     }));
+
+    await awardPawPoints('WELCOME_BONUS', `welcome-${userId || 'guest'}`, 'Welcome Onboarding Bonus');
+    addXp(50, 'Welcome to PAWdiCURE');
     triggerConfetti();
-    showToast(`Claimed +${pts} Paw Points! ✨`, 'success', '🪙');
+    return true;
   };
 
   // Family Care
@@ -1608,6 +1874,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }));
     triggerConfetti();
     showToast(`Invite sent to ${member.name} (${member.email}) as ${member.role}!`, 'success', '📬');
+  };
+
+  const removeFamilyMember = (memberId: string) => {
+    updateHousehold((prev) => ({
+      ...prev,
+      familyMembers: (prev.familyMembers || []).filter((m) => m.id !== memberId),
+    }));
+    showToast('Caregiver removed from household', 'info');
   };
 
   const addCareActivity = (action: string, xp = 20, icon = 'pets') => {
@@ -1633,14 +1907,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const result = await pawPointsService.awardPoints(userId, activityType, sourceRecordId, description);
       if (result.success && result.pointsAwarded > 0) {
         showToast(`+${result.pointsAwarded} PAW Points! 🐾`, 'success', '🪙');
-        // Instantly update userProfile & household state to reflect balance immediately
         if (result.balance !== undefined) {
           setUserProfile((prev) => (prev ? { ...prev, pawPoints: result.balance } : prev));
           updateHousehold((prev) => ({ ...prev, pawPoints: result.balance }));
         }
       }
     } catch (err) {
-      console.warn('Error awarding PAW Points via backend:', err);
+      console.warn('Error awarding PAW Points via Firebase:', err);
     }
   };
 
@@ -1654,34 +1927,51 @@ export function AppProvider({ children }: { children: ReactNode }) {
       activityData
     );
 
-    const configuredPoints = getPointsForActivity(savedRecord.activityType.toUpperCase());
+    const addedSteps = estimateStepsForActivity(
+      savedRecord.activityType,
+      savedRecord.durationMinutes || 0,
+      savedRecord.intensity || 'moderate'
+    );
+    const addedCalories = Math.max(0, Math.round(savedRecord.calories || 0));
+
+    let persistedPet: Pet | null = null;
 
     updateHousehold((prev) => {
       const existing = prev.activities || [];
       const updatedList = [savedRecord, ...existing.filter((a) => a.id !== savedRecord.id)];
+      const updatedPets = { ...prev.pets };
+      const targetPet = updatedPets[targetPetId];
+      if (targetPet) {
+        const nextPet: Pet = {
+          ...targetPet,
+          stepsToday: (targetPet.stepsToday || 0) + addedSteps,
+          caloriesBurned: (targetPet.caloriesBurned || 0) + addedCalories,
+        };
+        nextPet.careScore = computeDynamicCareScore(nextPet);
+        updatedPets[targetPetId] = nextPet;
+        persistedPet = nextPet;
+      }
       return {
         ...prev,
         activities: updatedList,
-        pawPoints: (prev.pawPoints || 0) + configuredPoints,
-        currentXp: (prev.currentXp || 0) + (savedRecord.xpEarned || 20),
+        pets: updatedPets,
       };
     });
 
-    // Mirror to careActivities for legacy components
+    if (userId && persistedPet) {
+      setDoc(doc(db, 'users', userId, 'pets', targetPetId), persistedPet, { merge: true }).catch(() => {});
+    }
+
     addCareActivity(
       `${savedRecord.title}${savedRecord.durationMinutes ? ` (${savedRecord.durationMinutes}m)` : ''}`,
       savedRecord.xpEarned,
       savedRecord.icon || 'pets'
     );
 
+    addXp(savedRecord.xpEarned || 20, savedRecord.title);
     triggerConfetti();
-    showToast(
-      `${savedRecord.title} recorded! +${savedRecord.xpEarned} XP`,
-      'success',
-      savedRecord.icon || '🐾'
-    );
 
-    // Securely award points on the server/Firestore based on activityType with idempotent unique ID
+    // Idempotent single-source award in Firestore (no double local add)
     awardPawPoints(savedRecord.activityType.toUpperCase(), savedRecord.id, `Recorded activity: ${savedRecord.title}`);
 
     refreshDailyCycle();
@@ -1715,7 +2005,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const deletePetActivity = async (activityId: string): Promise<void> => {
     const target = (householdData.activities || []).find((a) => a.id === activityId);
-    const date = target?.date || getUserLocalDate();
 
     await activityService.deleteActivity(
       userId || 'local_user',
@@ -1723,15 +2012,39 @@ export function AppProvider({ children }: { children: ReactNode }) {
       activityId
     );
 
+    let persistedPet: Pet | null = null;
+
     updateHousehold((prev) => {
       const xpToDeduct = target?.xpEarned || 0;
+      const caloriesToDeduct = Math.max(0, Math.round(target?.calories || 0));
+      const stepsToDeduct = target
+        ? estimateStepsForActivity(target.activityType, target.durationMinutes || 0, target.intensity || 'moderate')
+        : 0;
+      const targetPetId = target?.petId || prev.activePetId;
+      const updatedPets = { ...prev.pets };
+      const targetPet = updatedPets[targetPetId];
+      if (targetPet) {
+        const nextPet: Pet = {
+          ...targetPet,
+          stepsToday: Math.max(0, (targetPet.stepsToday || 0) - stepsToDeduct),
+          caloriesBurned: Math.max(0, (targetPet.caloriesBurned || 0) - caloriesToDeduct),
+          xp: Math.max(0, (targetPet.xp || 0) - xpToDeduct),
+        };
+        nextPet.careScore = computeDynamicCareScore(nextPet);
+        updatedPets[targetPetId] = nextPet;
+        persistedPet = nextPet;
+      }
       return {
         ...prev,
         activities: (prev.activities || []).filter((act) => act.id !== activityId),
-        pawPoints: Math.max(0, (prev.pawPoints || 0) - xpToDeduct),
+        pets: updatedPets,
         currentXp: Math.max(0, (prev.currentXp || 0) - xpToDeduct),
       };
     });
+
+    if (userId && persistedPet) {
+      setDoc(doc(db, 'users', userId, 'pets', (persistedPet as Pet).id), persistedPet, { merge: true }).catch(() => {});
+    }
 
     showToast('Activity removed and care statistics updated', 'info', '🗑️');
     refreshDailyCycle();
@@ -1946,15 +2259,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
     let linkedRecordId: string | undefined = undefined;
 
-    // Single source of truth system linking
+    // Single source of truth system linking (no double XP or PawPoints)
     if (foundItem.activityType === 'feeding') {
       const grams = options?.quantity || foundItem.quantity || petObj.targetPortionGrams || 180;
-      feedPet(grams, [foundItem.title]);
+      await feedPet(grams, [foundItem.title]);
       linkedRecordId = `feed-routine-${Date.now()}`;
     } else if (foundItem.activityType === 'water') {
-      refreshWater();
+      await refreshWater();
       linkedRecordId = `water-routine-${Date.now()}`;
-      awardPawPoints('COMPLETED_ROUTINE', execId, `Completed task: ${foundItem.title}`);
     } else if (
       ['walk', 'play', 'exercise', 'training', 'outdoor', 'indoor_play', 'bonding'].includes(
         foundItem.activityType
@@ -2013,13 +2325,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
       return {
         ...prev,
         routineExecutions: [...filtered, executionRecord],
-        pawPoints: (prev.pawPoints || 0) + xpReward,
-        currentXp: (prev.currentXp || 0) + xpReward,
       };
     });
 
     triggerConfetti();
-    showToast(`✓ Completed "${foundItem.title}"! +${xpReward} XP`, 'success', foundItem.icon || '🎉');
+    showToast(`✓ Completed "${foundItem.title}"!`, 'success', foundItem.icon || '🎉');
     refreshDailyCycle();
     evaluateAchievements();
   };
@@ -2083,7 +2393,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
         return {
           ...prev,
           routineExecutions: (prev.routineExecutions || []).filter((e) => e.id !== existingExec.id),
-          pawPoints: Math.max(0, (prev.pawPoints || 0) - xpDeduct),
           currentXp: Math.max(0, (prev.currentXp || 0) - xpDeduct),
         };
       });
@@ -2181,26 +2490,29 @@ export function AppProvider({ children }: { children: ReactNode }) {
     try {
       setIsSyncing(true);
       const cred = await signInWithEmailAndPassword(auth, emailStr.trim(), passwordStr);
-      const uid = cred.user.uid;
-      let profile = await getUserProfileDoc(uid);
-      if (!profile) {
-        profile = await createUserProfileDoc(uid, {
-          name: cred.user.displayName || 'Pet Parent',
-          displayName: cred.user.displayName || 'Pet Parent',
-          preferredName: cred.user.displayName || 'Pet Parent',
-          email: cred.user.email || emailStr.trim(),
-          photoURL: cred.user.photoURL || '',
-          onboardingCompleted: false,
-          onboardingStep: 1,
-        });
+      const recovered = await recoverExistingAccountState(cred.user);
+
+      setUserProfile(recovered.profile);
+      setHouseholdData(recovered.householdData);
+      setOnboardingCompleted(recovered.onboardingCompleted);
+      if (recovered.onboardingCompleted) {
+        safeStorage.setItem('pawdicure_onboarding_completed', 'true');
+        safeStorage.setItem('hasSeenBuddyWelcome', 'true');
+      } else {
+        safeStorage.removeItem('pawdicure_onboarding_completed');
       }
-      setUserProfile(profile);
-      setOnboardingCompleted(!!profile.onboardingCompleted);
-      
-      const targetRoute = determineInitialRoute(cred.user, profile);
-      showToast('Welcome back to PAWdiCURE! ✨', 'success', '🔐');
+
+      const targetRoute = determineInitialRoute(cred.user, recovered.profile);
+      const recoveredCount = Object.keys(recovered.householdData.pets || {}).length;
+      showToast(
+        recoveredCount > 0
+          ? `Welcome back! Recovered ${recoveredCount} pet${recoveredCount > 1 ? 's' : ''} & progress. ✨`
+          : 'Welcome back to PAWdiCURE! ✨',
+        'success',
+        '🔐'
+      );
       navigate(targetRoute, { replace: true });
-      return { success: true };
+      return { success: true, onboardingCompleted: recovered.onboardingCompleted };
     } catch (err: any) {
       console.error('Firebase sign-in error:', err);
       const userMsg = mapAuthErrorMessage(err);
@@ -2216,26 +2528,29 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setIsSyncing(true);
       const res = await loginWithGoogle();
       if (res.success && res.user) {
-        const uid = res.user.uid;
-        let profile = await getUserProfileDoc(uid);
-        if (!profile) {
-          profile = await createUserProfileDoc(uid, {
-            name: res.user.displayName || 'Pet Parent',
-            displayName: res.user.displayName || 'Pet Parent',
-            preferredName: res.user.displayName || 'Pet Parent',
-            email: res.user.email || '',
-            photoURL: res.user.photoURL || '',
-            onboardingCompleted: false,
-            onboardingStep: 1,
-          });
-        }
-        setUserProfile(profile);
-        setOnboardingCompleted(!!profile.onboardingCompleted);
+        const recovered = await recoverExistingAccountState(res.user);
 
-        const targetRoute = determineInitialRoute(res.user, profile);
-        showToast('Signed in with Google! Welcome to PAWdiCURE. ✨', 'success', '🔑');
+        setUserProfile(recovered.profile);
+        setHouseholdData(recovered.householdData);
+        setOnboardingCompleted(recovered.onboardingCompleted);
+        if (recovered.onboardingCompleted) {
+          safeStorage.setItem('pawdicure_onboarding_completed', 'true');
+          safeStorage.setItem('hasSeenBuddyWelcome', 'true');
+        } else {
+          safeStorage.removeItem('pawdicure_onboarding_completed');
+        }
+
+        const targetRoute = determineInitialRoute(res.user, recovered.profile);
+        const recoveredCount = Object.keys(recovered.householdData.pets || {}).length;
+        showToast(
+          recoveredCount > 0
+            ? `Signed in with Google! Restored ${recoveredCount} pet${recoveredCount > 1 ? 's' : ''}. ✨`
+            : 'Signed in with Google! Welcome to PAWdiCURE. ✨',
+          'success',
+          '🔑'
+        );
         navigate(targetRoute, { replace: true });
-        return { success: true };
+        return { success: true, onboardingCompleted: recovered.onboardingCompleted };
       } else if (res.success && res.redirecting) {
         // Full page redirect in progress - do not show failure
         showToast('Redirecting to Google securely...', 'info', '🔄');
@@ -2279,6 +2594,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
   ) => {
     try {
       setIsSyncing(true);
+      signupInProgressRef.current = true;
+      safeStorage.removeItem('pawdicure_onboarding_completed');
+      safeStorage.removeItem('hasSeenBuddyWelcome');
+
       const normalizedEmail = emailStr.trim().toLowerCase();
       const cred = await createUserWithEmailAndPassword(auth, normalizedEmail, passwordStr);
       const uid = cred.user.uid;
@@ -2303,6 +2622,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         email: normalizedEmail,
         phone: extraFields?.phone?.trim() || null,
         photoURL: extraFields?.photoURL || null,
+        householdId: `household-${uid}`,
         onboardingCompleted: false,
         onboardingStep: 1,
         pawPoints: 0,
@@ -2319,6 +2639,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       showToast(userMsg, 'error', '❌');
       return { success: false, error: userMsg };
     } finally {
+      signupInProgressRef.current = false;
       setIsSyncing(false);
     }
   };
@@ -2375,6 +2696,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (currentUid) {
         clearUserCachedState(currentUid);
       }
+      safeStorage.removeItem('pawdicure_onboarding_completed');
+      safeSessionStorage.setItem('pawdicure_just_logged_out', 'true');
 
       setCurrentUser(null);
       setUserProfile(null);
@@ -2385,6 +2708,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       // Reset local household state to empty
       setHouseholdData(INITIAL_EMPTY_HOUSEHOLD_DATA);
 
+      setLaunchStage('AUTH');
       showToast('Logged out of PAWdiCURE.', 'info', '🚪');
       navigate('/auth', { replace: true });
       return { success: true };
@@ -2413,6 +2737,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const updates: Partial<UserProfile> = {
         onboardingCompleted: true,
         onboardingStep: 3,
+        householdId: householdData.householdId || `household-${userId}`,
         ...userUpdates,
         updatedAt: Date.now(),
       };
@@ -2421,6 +2746,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
 
     if (petData && petData.name) {
+      const weightKg = petData.weight || 10;
+      const rer = Math.round(70 * Math.pow(weightKg, 0.75));
+      const dailyCaloriesGoal = Math.round(rer * (petData.species === 'Cat' ? 1.2 : 1.4));
+      const dailyGramsGoal = Math.round(dailyCaloriesGoal / 3.44);
+      const goalMl = petData.species === 'Cat' ? 250 : Math.round(weightKg * 55);
+
       const newPet: Pet = {
         id: petData.id || `pet-${Date.now()}`,
         name: petData.name.trim(),
@@ -2428,46 +2759,47 @@ export function AppProvider({ children }: { children: ReactNode }) {
         breed: petData.breed?.trim() || 'Companion',
         age: petData.age?.trim() || '1 year',
         gender: petData.gender || 'Male',
-        weight: petData.weight || 10,
-        restingBpm: 68,
+        weight: weightKg,
+        restingBpm: petData.species === 'Cat' ? 120 : 75,
         personality: petData.personality || ['Friendly', 'Playful'],
         avatarUrl: petData.avatarUrl || '',
-        careScore: 90,
+        careScore: 0,
         level: 1,
         levelTitle: 'New Companion',
-        xp: 100,
+        xp: 0,
         nextLevelXp: 500,
-        mood: 'Happy',
-        healthStatus: 'Excellent',
-        hungerPercent: 20,
-        targetPortionGrams: petData.targetPortionGrams || 180,
+        mood: 'Happy & Curious 🐾',
+        healthStatus: 'Registered',
+        hungerPercent: 100,
+        targetPortionGrams: petData.targetPortionGrams || Math.round(dailyGramsGoal / 2),
         dailyGramsFed: 0,
-        dailyGramsGoal: petData.targetPortionGrams || 180,
+        dailyGramsGoal,
         dailyCaloriesFed: 0,
-        dailyCaloriesGoal: 450,
-        nutritionPercent: 100,
-        lastFed: 'Just now',
+        dailyCaloriesGoal,
+        nutritionPercent: 0,
+        lastFed: 'Not logged yet',
         mealsToday: 0,
-        maxMeals: 2,
-        hydrationPercent: 90,
-        hydrationMl: 400,
-        goalMl: 600,
-        pantryKg: 5,
-        vetClinic: 'Paws Medical Center',
-        microchipId: '9851410029381',
-        bloodType: 'DEA 1.1 Positive',
+        maxMeals: petData.species === 'Cat' ? 3 : 2,
+        hydrationPercent: 0,
+        hydrationMl: 0,
+        currentMl: 0,
+        goalMl,
+        pantryKg: 0,
+        vetClinic: petData.vetClinic || 'Not specified',
+        microchipId: petData.microchipId || 'Not registered',
+        bloodType: 'Not recorded',
         allergies: petData.allergies || [],
         medicalConditions: [],
-        emergencyContact: 'Dr. Sarah Smith',
-        emergencyPhone: '(555) 019-2831',
-        affinityPillars: [],
+        emergencyContact: petData.emergencyContact || userUpdates?.preferredName || 'Primary Caregiver',
+        emergencyPhone: petData.emergencyPhone || '',
+        affinityPillars: INITIAL_AFFINITY_PILLARS.map((p) => ({ ...p, level: 1, resonance: 0 })),
         stepsToday: 0,
         stepsGoal: petData.stepsGoal || 8500,
-        streakDays: 1,
-        lastCheckInDate: getUserLocalDate(),
+        caloriesBurned: 0,
+        streakDays: 0,
         ...petData,
       };
-      addPet(newPet);
+      await addPet(newPet);
     }
 
     setOnboardingCompleted(true);
@@ -2475,9 +2807,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
   };
 
   const resetDemoData = () => {
+    if (userId) clearUserCachedState(userId);
     safeStorage.removeItem(STORAGE_KEY);
-    setHouseholdData(INITIAL_HOUSEHOLD_DATA);
-    showToast('Demo data reset to factory default', 'info', '🔄');
+    setHouseholdData({ ...INITIAL_EMPTY_HOUSEHOLD_DATA });
+    showToast('Household metrics reset to zero', 'info', '🔄');
   };
 
   const verifyVaccine = async (vaccineId: string): Promise<boolean> => {
@@ -2494,8 +2827,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const result = await response.json();
       if (result.success) {
         showToast('Clinical record verified by backend!', 'success', '🛡️');
-        // The real-time listener will pick up the changes from Firestore, 
-        // but we can also update local state immediately for better UX
         updateHousehold((prev) => ({
           ...prev,
           vaccinationHistory: prev.vaccinationHistory.map(v => v.id === vaccineId ? result.vaccine : v)
@@ -2546,9 +2877,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       }
       return {
         ...prev,
-        pawPoints: (prev.pawPoints || 0) + checkInPoints,
         pets: updatedPets,
-        // Legacy top-level sync for safety/compatibility
         streakDays: nextStreak,
         lastCheckInDate: todayStr,
       };
@@ -2557,9 +2886,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
     triggerConfetti();
     addXp(20, `Daily check-in streak Day ${nextStreak}`);
     addCareActivity(`Completed Daily Check-In (Day ${nextStreak})`, 20, 'sparkles');
-    showToast(`🎉 Daily Check-In Complete! +${checkInPoints} Pts (Streak: ${nextStreak} Days)`, 'success', '⭐');
-    
-    // Secure points award with deterministic date-based ID guaranteeing once per day
+    showToast(`🎉 Daily Check-In Complete! (Streak: ${nextStreak} Days)`, 'success', '⭐');
+
+    // Single source atomic PawPoints award (no pre-emptive double add)
     awardPawPoints('DAILY_CHECK_IN', 'checkin-' + todayStr, `Daily check-in streak Day ${nextStreak}`);
 
     addNotification({
@@ -2615,7 +2944,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
         launchStage,
         setLaunchStage,
         householdData,
+        pets: householdData.pets,
+        activePetId: householdData.activePetId,
         activePet,
+        updateHousehold,
+        forceCloudSync,
         currentRoute,
         routeParams,
         isSyncing,
@@ -2641,6 +2974,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         addXp,
         addMemory,
         deleteMemory,
+        likeMemory,
         addVaccine,
         toggleVaccine,
         deleteVaccine,
@@ -2659,13 +2993,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
         cartCount,
         addToCart,
         updateCartQty,
+        updateCartQuantity: updateCartQty,
         removeFromCart,
         clearCart,
         toggleWishlist,
         isWishlisted,
         redeemReward,
         claimDailyQuest,
+        claimWelcomeBonus,
         inviteFamilyMember,
+        removeFamilyMember,
         addCareActivity,
         awardPawPoints,
         activities: householdData.activities || [],
@@ -2721,6 +3058,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         completeRoutineItem,
         skipRoutineItem,
         uncompleteRoutineItem,
+        resetRoutineItemExecution: uncompleteRoutineItem,
         refreshRoutines,
         isPushEnabled,
         pushPermissionStatus,

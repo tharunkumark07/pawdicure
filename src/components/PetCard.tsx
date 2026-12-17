@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Pet } from '../types';
-import { Copy, ChevronRight, Heart, Sparkles, ShieldCheck } from 'lucide-react';
+import { Copy, ChevronRight, Heart, Sparkles, ShieldCheck, RefreshCw, Plus, PawPrint } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { motion, AnimatePresence } from 'motion/react';
 import { PetAvatar } from './ui/PetAvatar';
@@ -11,14 +11,20 @@ interface PetCardProps {
 }
 
 export function PetCard({ pet, className = '' }: PetCardProps) {
-  const { navigate, showToast } = useApp();
+  const { navigate, showToast, householdData, setActivePetId, setIsAddPetOpen } = useApp();
   const [particles, setParticles] = useState<{ id: number; x: number; y: number; emoji: string; angle: number; velocity: number }[]>([]);
   const [avatarAnim, setAvatarAnim] = useState<any>({});
   const [isAnimating, setIsAnimating] = useState(false);
+  const [showQuickSwitch, setShowQuickSwitch] = useState(false);
+
+  const petList = (Object.values(householdData?.pets || {}) as Pet[]).filter(
+    (p): p is Pet => Boolean(p && p.id && p.id !== 'empty')
+  );
 
   const copyToClipboard = (e: React.MouseEvent) => {
     e.stopPropagation();
-    navigator.clipboard.writeText(pet.applicationNumber);
+    const idText = pet.applicationNumber || 'Pending Reg';
+    navigator.clipboard.writeText(idText);
     showToast('Companion ID copied.', 'success', '📋');
   };
 
@@ -119,15 +125,15 @@ export function PetCard({ pet, className = '' }: PetCardProps) {
     showToast(toastMsg, 'success', toastIcon);
   };
 
-  const dynamicCareScore = Math.min(
-    100,
-    Math.round(((pet.nutritionPercent ?? 50) * 0.4) + ((pet.hydrationPercent ?? 77) * 0.3) + 30)
-  );
+  const activityPct = pet.stepsGoal ? Math.min(100, Math.round(((pet.stepsToday ?? 0) / pet.stepsGoal) * 100)) : 0;
+  const dynamicCareScore = typeof pet.careScore === 'number'
+    ? Math.min(100, Math.max(0, Math.round(pet.careScore)))
+    : Math.min(100, Math.round(((pet.nutritionPercent ?? 0) * 0.4) + ((pet.hydrationPercent ?? 0) * 0.3) + (activityPct * 0.3)));
 
   return (
     <div
       id="pet-card"
-      className={`relative bg-[var(--card-bg)] backdrop-blur-xl rounded-3xl border border-[var(--card-border)] shadow-xl shadow-[var(--primary)]/5 p-6 sm:p-8 flex flex-col space-y-6 overflow-hidden transition-all duration-300 hover:shadow-2xl hover:shadow-[var(--primary)]/10 group ${className}`}
+      className={`relative bg-[var(--card-bg)] surface-textured backdrop-blur-xl rounded-3xl border border-[var(--card-border)] shadow-xl shadow-[var(--primary)]/5 p-6 sm:p-8 flex flex-col space-y-6 overflow-hidden transition-all duration-300 hover:shadow-2xl hover:shadow-[var(--primary)]/10 group ${className}`}
     >
       {/* Premium background accents */}
       <div className="absolute -top-12 -right-12 w-48 h-48 bg-[var(--primary)]/5 rounded-full blur-3xl pointer-events-none transition-transform group-hover:scale-110 duration-700" />
@@ -143,38 +149,24 @@ export function PetCard({ pet, className = '' }: PetCardProps) {
           title="Tap to give head pats!"
         >
           <motion.div 
-            animate={avatarAnim.scale ? avatarAnim : { 
-              scale: [1, 1.02, 1],
-              y: [0, -1, 0]
-            }}
-            transition={avatarAnim.scale ? { duration: 0.6, ease: "easeOut" } : { 
-              duration: 4, 
-              repeat: Infinity, 
-              ease: "easeInOut" 
-            }}
-            className="relative w-28 h-28 sm:w-32 sm:h-32 rounded-3xl overflow-hidden ring-4 ring-[var(--primary)]/10 shadow-lg shadow-[var(--primary)]/10 transform transition-transform duration-500 group-hover:scale-102"
+            animate={avatarAnim.scale ? avatarAnim : undefined}
+            transition={{ duration: 0.6, ease: "easeOut" }}
+            className="relative w-28 h-28 sm:w-32 sm:h-32 rounded-3xl overflow-hidden ring-4 ring-[var(--primary)]/10 shadow-lg shadow-[var(--primary)]/10"
           >
             <PetAvatar
               src={pet.avatarUrl}
               name={pet.name}
+              species={pet.species}
+              breed={pet.breed}
+              color={pet.color}
+              mood={pet.mood}
               size="2xl"
               className="w-full h-full border-0 rounded-3xl"
               shape="rounded"
             />
-            
-            {/* Eye Blinks overlay */}
-            <motion.div
-              animate={{ opacity: [0, 0, 1, 0, 0] }}
-              transition={{ 
-                duration: 4, 
-                repeat: Infinity, 
-                times: [0, 0.9, 0.92, 0.94, 1] 
-              }}
-              className="absolute inset-0 bg-slate-900/10 pointer-events-none"
-            />
 
             <div className="absolute inset-0 bg-black/0 hover:bg-black/10 transition-colors flex items-center justify-center">
-              <span className="opacity-0 group-hover:opacity-100 text-white font-black text-xs bg-slate-900/60 px-2 py-1 rounded-lg backdrop-blur-xs transition-opacity select-none">
+              <span className="opacity-0 group-hover:opacity-100 text-white font-heading font-semibold text-xs bg-slate-900/65 px-2.5 py-1 rounded-lg backdrop-blur-xs transition-opacity select-none">
                 Pat Head 👋
               </span>
             </div>
@@ -210,55 +202,137 @@ export function PetCard({ pet, className = '' }: PetCardProps) {
 
         {/* Pet Meta Information */}
         <div className="flex-1 text-center sm:text-left space-y-3 min-w-0 w-full">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
             <div>
-              <div className="flex items-center justify-center sm:justify-start gap-2">
-                <h3 className="font-heading font-black text-2xl sm:text-3xl text-[var(--text)] tracking-tight">
+              <div className="flex items-center justify-center sm:justify-start gap-2.5 flex-wrap">
+                <h3 className="font-display font-bold text-[length:var(--text-3xl)] text-[var(--text)] tracking-[-0.01em] leading-[1.15]">
                   {pet.name}
                 </h3>
-                <span className="px-2.5 py-0.5 rounded-full bg-[var(--primary)]/10 text-[var(--primary)] font-extrabold text-[10px] tracking-wider uppercase border border-[var(--primary)]/20 shrink-0">
+                <span className="pet-badge px-3 py-1 rounded-full bg-[var(--primary)]/12 text-[var(--primary)] border border-[var(--primary)]/20 shrink-0">
                   {pet.species}
                 </span>
               </div>
-              <p className="text-xs sm:text-sm font-semibold text-[var(--text-muted)] mt-1">
-                {pet.breed} • {pet.age}
+              <p className="font-sans text-[length:var(--text-sm)] sm:text-[length:var(--text-base)] font-semibold text-[var(--text-muted)] mt-1 leading-[1.6]">
+                {pet.breed} · {pet.age}
               </p>
             </div>
             
-            {/* Companion ID block */}
-            <div className="flex items-center justify-center sm:justify-start gap-1 bg-[var(--background)]/50 border border-[var(--card-border)] px-3 py-1 rounded-xl self-center sm:self-start">
-              <span className="text-[10px] font-bold text-[var(--text-muted)] opacity-60 uppercase tracking-wider">ID:</span>
-              <span className="font-mono text-xs font-bold text-[var(--text-muted)]">{pet.applicationNumber}</span>
-              <button 
+            {/* Action buttons & Companion ID block */}
+            <div className="flex items-center justify-center sm:justify-start gap-2 self-center sm:self-start flex-wrap">
+              {/* Switch pet quick action */}
+              <button
                 type="button"
-                onClick={copyToClipboard} 
-                className="text-[var(--text-muted)] opacity-60 hover:text-[var(--primary)] p-0.5 transition active:scale-90"
-                title="Copy Companion ID"
+                onClick={() => setShowQuickSwitch((prev) => !prev)}
+                className="flex items-center gap-1.5 bg-[var(--primary)]/10 hover:bg-[var(--primary)]/20 border border-[var(--primary)]/30 text-[var(--primary)] px-3.5 py-2 min-h-[40px] rounded-xl font-heading text-[length:var(--text-sm)] font-semibold transition active:scale-95 cursor-pointer shadow-2xs"
+                title="Switch active companion animal"
               >
-                <Copy className="w-3 h-3" />
+                <RefreshCw className={`w-3.5 h-3.5 ${showQuickSwitch ? 'rotate-180 text-[var(--primary)]' : ''} transition-transform`} />
+                <span>Switch Pet</span>
               </button>
+
+              {/* Companion ID block */}
+              <div className="flex items-center justify-center sm:justify-start gap-1.5 bg-[var(--background)]/60 border border-[var(--card-border)] px-3 py-1.5 min-h-[40px] rounded-xl">
+                <span className="font-sans text-xs font-semibold text-[var(--text-muted)]">Pet ID:</span>
+                <span className="font-sans tabular-nums text-[length:var(--text-sm)] font-semibold text-[var(--text)]">{pet.applicationNumber || 'Pending Reg'}</span>
+                <button 
+                  type="button"
+                  onClick={copyToClipboard} 
+                  className="text-[var(--text-muted)] hover:text-[var(--primary)] p-1 transition active:scale-90 cursor-pointer"
+                  title="Copy Companion ID"
+                >
+                  <Copy className="w-3.5 h-3.5" />
+                </button>
+              </div>
             </div>
           </div>
 
-          {/* Premium Status Pill Dividers */}
+          {/* Quick Switch Dropdown if toggled */}
+          <AnimatePresence>
+            {showQuickSwitch && (
+              <motion.div
+                initial={{ opacity: 0, height: 0 }}
+                animate={{ opacity: 1, height: 'auto' }}
+                exit={{ opacity: 0, height: 0 }}
+                className="overflow-hidden bg-[var(--card-bg)]/90 backdrop-blur-md rounded-2xl border border-[var(--primary)]/20 p-2.5 shadow-sm space-y-2"
+              >
+                <div className="flex items-center justify-between text-xs font-sans font-semibold text-[var(--text-muted)]">
+                  <span className="flex items-center gap-1">
+                    <PawPrint className="w-3.5 h-3.5 text-[var(--primary)]" />
+                    Select Household Pet:
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowQuickSwitch(false);
+                      setIsAddPetOpen(true);
+                    }}
+                    className="text-[var(--primary)] hover:underline flex items-center gap-0.5 font-heading font-semibold cursor-pointer"
+                  >
+                    <Plus className="w-3 h-3" /> Add Pet
+                  </button>
+                </div>
+
+                <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
+                  {petList.map((p) => {
+                    const isSelected = p.id === pet.id;
+                    const emoji =
+                      p.species?.toLowerCase().includes('cat') ? '🐱' :
+                      p.species?.toLowerCase().includes('dog') ? '🐶' :
+                      p.species?.toLowerCase().includes('rabbit') || p.species?.toLowerCase().includes('bunny') ? '🐰' :
+                      p.species?.toLowerCase().includes('bird') ? '🦜' : '🐾';
+                    return (
+                      <button
+                        key={`quick-switch-${p.id}`}
+                        type="button"
+                        onClick={() => {
+                          if (!isSelected) {
+                            setActivePetId(p.id);
+                            showToast(`Active pet switched to ${p.name}!`, 'info', emoji);
+                          }
+                          setShowQuickSwitch(false);
+                        }}
+                        className={`flex items-center gap-1.5 px-3 py-1.5 min-h-[36px] rounded-xl font-heading text-xs sm:text-sm font-semibold transition shrink-0 cursor-pointer ${
+                          isSelected
+                            ? 'bg-[var(--primary)] text-white shadow-xs'
+                            : 'bg-[var(--background)] text-[var(--text)] border border-[var(--card-border)] hover:border-[var(--primary)]/40'
+                        }`}
+                      >
+                        <span>{emoji}</span>
+                        <span>{p.name}</span>
+                        {isSelected && <span className="text-[11px] font-sans font-normal opacity-85">(Active)</span>}
+                      </button>
+                    );
+                  })}
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+
+          {/* Premium Status Metrics */}
           <div className="grid grid-cols-2 gap-3 pt-1">
-            <div className="bg-[var(--primary)]/5 rounded-2xl p-3 border border-[var(--primary)]/10 flex flex-col justify-center">
-              <div className="flex items-center gap-1.5 text-[10px] text-[var(--text-muted)] opacity-60 font-extrabold uppercase tracking-wider">
-                <Heart className="w-3 h-3 text-[var(--primary)] fill-[var(--primary)]" />
+            <div className="bg-[var(--primary)]/5 rounded-2xl p-3.5 border border-[var(--primary)]/15 flex flex-col justify-center">
+              <div className="flex items-center gap-1.5 text-[length:var(--text-xs)] text-[var(--text-muted)] font-heading font-semibold">
+                <Heart className="w-3.5 h-3.5 text-[var(--primary)] fill-[var(--primary)]" />
                 <span>Bond Level</span>
               </div>
-              <span className="text-base font-black text-[var(--text)] font-heading mt-0.5">
-                Level {pet.level} <span className="text-xs font-semibold text-[var(--text-muted)]">({pet.levelTitle || 'New Friend'})</span>
+              <span className="text-[length:var(--text-lg)] sm:text-[length:var(--text-xl)] font-bold text-[var(--text)] font-heading mt-0.5 tabular-nums">
+                Level {pet.level}{' '}
+                <span className="font-sans text-[length:var(--text-xs)] sm:text-[length:var(--text-sm)] font-semibold text-[var(--text-muted)] block sm:inline">
+                  ({pet.levelTitle || 'New Friend'})
+                </span>
               </span>
             </div>
 
-            <div className="bg-[var(--primary)]/5 rounded-2xl p-3 border border-[var(--primary)]/10 flex flex-col justify-center">
-              <div className="flex items-center gap-1.5 text-[10px] text-[var(--text-muted)] opacity-60 font-extrabold uppercase tracking-wider">
-                <ShieldCheck className="w-3 h-3 text-emerald-500" />
+            <div className="bg-[var(--primary)]/5 rounded-2xl p-3.5 border border-[var(--primary)]/15 flex flex-col justify-center">
+              <div className="flex items-center gap-1.5 text-[length:var(--text-xs)] text-[var(--text-muted)] font-heading font-semibold">
+                <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" />
                 <span>Care Score</span>
               </div>
-              <span className="text-base font-black text-emerald-700 font-heading mt-0.5">
-                {dynamicCareScore}/100 <span className="text-xs font-semibold text-[var(--text-muted)]">({dynamicCareScore >= 80 ? 'Excellent' : 'Healthy'})</span>
+              <span className="text-[length:var(--text-lg)] sm:text-[length:var(--text-xl)] font-bold text-emerald-700 dark:text-emerald-400 font-heading mt-0.5 tabular-nums">
+                {dynamicCareScore}/100{' '}
+                <span className="font-sans text-[length:var(--text-xs)] sm:text-[length:var(--text-sm)] font-semibold text-[var(--text-muted)] block sm:inline">
+                  ({dynamicCareScore >= 80 ? 'Excellent' : 'Healthy'})
+                </span>
               </span>
             </div>
           </div>
@@ -268,13 +342,13 @@ export function PetCard({ pet, className = '' }: PetCardProps) {
 
       {/* Progression XP Bar */}
       <div className="space-y-2 border-t border-[var(--primary)]/10 pt-4">
-        <div className="flex justify-between items-center text-xs">
-          <span className="font-bold text-[var(--text-muted)] opacity-70">Relationship Maturity</span>
-          <span className="font-mono font-bold text-[var(--primary)]">
+        <div className="flex justify-between items-center text-[length:var(--text-xs)] sm:text-[length:var(--text-sm)]">
+          <span className="font-sans font-semibold text-[var(--text-muted)]">Relationship Maturity</span>
+          <span className="font-sans tabular-nums font-semibold text-[var(--primary)]">
             {Math.round(((pet.xp ?? 0) / (pet.nextLevelXp || 1000)) * 100)}% to next level
           </span>
         </div>
-        <div className="w-full h-2.5 bg-[var(--primary)]/10 rounded-full overflow-hidden">
+        <div className="w-full h-3 bg-[var(--primary)]/10 rounded-full overflow-hidden">
           <div 
             className="h-full rounded-full bg-[var(--primary)] transition-all duration-500"
             style={{ width: `${Math.min(100, Math.round(((pet.xp ?? 0) / (pet.nextLevelXp || 1000)) * 100))}%` }}
@@ -287,10 +361,10 @@ export function PetCard({ pet, className = '' }: PetCardProps) {
         <button
           type="button"
           onClick={() => navigate(`/pet/${pet.id}`)}
-          className="w-full py-3.5 px-4 rounded-2xl bg-[var(--primary)] hover:opacity-90 text-white font-extrabold text-xs tracking-wide shadow-md flex items-center justify-center gap-2 transition duration-200 active:scale-99 cursor-pointer"
+          className="w-full py-3.5 px-5 min-h-[48px] rounded-2xl bg-[var(--primary)] hover:opacity-95 text-white font-heading font-semibold text-[length:var(--text-base)] shadow-md flex items-center justify-center gap-2 transition duration-200 active:scale-99 cursor-pointer"
         >
           <span>View Pet Profile &amp; Health Passport</span>
-          <ChevronRight className="w-4 h-4 text-white/80" />
+          <ChevronRight className="w-4.5 h-4.5 text-white/85" />
         </button>
       </div>
 

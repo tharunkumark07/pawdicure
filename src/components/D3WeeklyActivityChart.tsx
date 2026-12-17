@@ -1,5 +1,7 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { Pet } from '../types';
+import { useApp } from '../context/AppContext';
+import { getUserLocalDate } from '../lib/timeUtils';
 import { TrendingUp, Award, Calendar } from 'lucide-react';
 
 interface D3WeeklyActivityChartProps {
@@ -7,21 +9,44 @@ interface D3WeeklyActivityChartProps {
 }
 
 export function D3WeeklyActivityChart({ pet }: D3WeeklyActivityChartProps) {
+  const { activities = [], householdData } = useApp();
   const [hoveredDay, setHoveredDay] = useState<number | null>(null);
 
-  const goal = pet.stepsGoal || 10000;
-  const isDog = pet.species !== 'Cat';
+  const goal = Math.max(1, pet.stepsGoal || 10000);
+  const todayKey = getUserLocalDate();
 
-  // 7-day step history data
-  const days = [
-    { day: 'Mon', steps: isDog ? 8400 : 3100, calories: isDog ? 410 : 135, activeMins: 40 },
-    { day: 'Tue', steps: isDog ? 10200 : 3800, calories: isDog ? 490 : 160, activeMins: 55 },
-    { day: 'Wed', steps: isDog ? 7600 : 2900, calories: isDog ? 370 : 120, activeMins: 35 },
-    { day: 'Thu', steps: isDog ? 11500 : 4200, calories: isDog ? 540 : 180, activeMins: 65 },
-    { day: 'Fri', steps: isDog ? 9100 : 3400, calories: isDog ? 430 : 145, activeMins: 45 },
-    { day: 'Sat', steps: isDog ? 12800 : 4500, calories: isDog ? 610 : 195, activeMins: 75 },
-    { day: 'Sun', steps: pet.stepsToday ?? (isDog ? 8250 : 3200), calories: pet.caloriesBurned ?? (isDog ? 420 : 145), activeMins: 50 },
-  ];
+  // Real 7-day rolling step history from logged activities + today's pet stats
+  const days = useMemo(() => {
+    const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    const now = new Date();
+    const list: { day: string; steps: number; calories: number; activeMins: number; isToday: boolean }[] = [];
+
+    for (let offset = 6; offset >= 0; offset--) {
+      const d = new Date(now);
+      d.setDate(now.getDate() - offset);
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      const dateKey = `${y}-${m}-${day}`;
+      const isToday = dateKey === todayKey;
+
+      const dayActs = activities.filter(
+        (a) => (!a.petId || a.petId === pet.id) && a.date === dateKey
+      );
+      const actSteps = dayActs.reduce((sum, a) => sum + (a.stepsEstimated || 0), 0);
+      const actKcal = dayActs.reduce((sum, a) => sum + (a.caloriesBurned || 0), 0);
+      const actMins = dayActs.reduce((sum, a) => sum + (a.durationMinutes || 0), 0);
+
+      list.push({
+        day: dayNames[d.getDay()],
+        steps: isToday ? Math.max(pet.stepsToday ?? 0, actSteps) : actSteps,
+        calories: isToday ? Math.max(pet.caloriesBurned ?? 0, actKcal) : actKcal,
+        activeMins: actMins,
+        isToday,
+      });
+    }
+    return list;
+  }, [activities, pet.id, pet.stepsToday, pet.caloriesBurned, todayKey]);
 
   const maxSteps = Math.max(...days.map((d) => d.steps), goal);
 
@@ -36,8 +61,9 @@ export function D3WeeklyActivityChart({ pet }: D3WeeklyActivityChartProps) {
     });
   };
 
-  const weeklyAvg = Number((days.reduce((acc, curr) => acc + curr.steps, 0) / 7).toFixed(3));
-  const activeTimeTotal = Number((days.reduce((acc, curr) => acc + curr.activeMins, 0)).toFixed(3));
+  const weeklyAvg = Number((days.reduce((acc, curr) => acc + curr.steps, 0) / 7).toFixed(1));
+  const activeTimeTotal = Math.round(days.reduce((acc, curr) => acc + curr.activeMins, 0));
+  const streakCount = pet.streakDays ?? householdData.streakDays ?? 0;
 
   return (
     <div
@@ -75,13 +101,13 @@ export function D3WeeklyActivityChart({ pet }: D3WeeklyActivityChartProps) {
       <div className="relative pt-6 pb-2 z-10 my-auto">
         <div className="h-44 w-full flex items-end justify-between gap-2 sm:gap-3 px-1">
           {days.map((d, index) => {
-            const heightPercent = Math.min(100, Math.max(12, (d.steps / maxSteps) * 100));
+            const heightPercent = d.steps > 0 ? Math.min(100, Math.max(12, (d.steps / maxSteps) * 100)) : 4;
             const hitGoal = d.steps >= goal;
             const isHovered = hoveredDay === index;
 
             return (
               <div
-                key={d.day}
+                key={`${d.day}-${index}`}
                 className="flex-1 flex flex-col items-center h-full justify-end group/bar cursor-pointer relative"
                 onMouseEnter={() => setHoveredDay(index)}
                 onMouseLeave={() => setHoveredDay(null)}
@@ -89,9 +115,9 @@ export function D3WeeklyActivityChart({ pet }: D3WeeklyActivityChartProps) {
                 {/* Tooltip on hover */}
                 {isHovered && (
                   <div className="absolute -top-12 z-30 bg-slate-900/95 backdrop-blur-md border border-slate-700/80 text-white text-[10px] py-1.5 px-3 rounded-2xl shadow-xl whitespace-nowrap animate-in zoom-in-95 duration-150 pointer-events-none">
-                    <div className="font-bold text-slate-100">{d.day}: {Number(d.steps.toFixed(3)).toLocaleString()} steps</div>
+                    <div className="font-bold text-slate-100">{d.day}: {Math.round(d.steps).toLocaleString()} steps</div>
                     <div className="text-orange-300 font-mono text-[9px] mt-0.5">
-                      {Number(d.calories.toFixed(3))} kcal • {Number(d.activeMins.toFixed(3))}m active
+                      {Math.round(d.calories)} kcal • {Math.round(d.activeMins)}m active
                     </div>
                   </div>
                 )}
@@ -103,7 +129,9 @@ export function D3WeeklyActivityChart({ pet }: D3WeeklyActivityChartProps) {
                     className={`w-full transition-all duration-500 rounded-t-2xl ${
                       hitGoal
                         ? 'bg-[var(--primary)] shadow-md shadow-[var(--primary)]/20'
-                        : 'bg-slate-300'
+                        : d.steps > 0
+                        ? 'bg-orange-300'
+                        : 'bg-slate-200'
                     } ${isHovered ? 'brightness-110 scale-105 shadow-lg' : ''}`}
                   />
                 </div>
@@ -111,7 +139,7 @@ export function D3WeeklyActivityChart({ pet }: D3WeeklyActivityChartProps) {
                 {/* Day Label */}
                 <span
                   className={`text-[10px] sm:text-[11px] font-bold mt-2.5 transition-colors ${
-                    index === 6 ? 'text-[var(--primary)] font-black' : 'text-slate-500'
+                    d.isToday ? 'text-[var(--primary)] font-black' : 'text-slate-500'
                   }`}
                 >
                   {d.day}
@@ -151,9 +179,9 @@ export function D3WeeklyActivityChart({ pet }: D3WeeklyActivityChartProps) {
         </div>
 
         <div className="bg-slate-50/90 border border-slate-100 p-2.5 rounded-2xl shadow-2xs">
-          <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Goal Streak</div>
+          <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Care Streak</div>
           <div className="text-xs sm:text-sm font-black text-emerald-600 flex items-center justify-center gap-1 mt-0.5">
-            <Award className="w-3.5 h-3.5 text-emerald-500" /> 5 Days
+            <Award className="w-3.5 h-3.5 text-emerald-500" /> {streakCount} {streakCount === 1 ? 'Day' : 'Days'}
           </div>
         </div>
       </div>

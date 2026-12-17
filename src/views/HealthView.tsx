@@ -22,6 +22,7 @@ import {
   Check,
   Calendar,
 } from 'lucide-react';
+import { BlurImage } from '../components/ui/BlurImage';
 
 interface HealthViewProps {
   pet: Pet;
@@ -115,7 +116,7 @@ export function HealthView({
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-3">
             <div className="relative w-13 h-13 rounded-2xl overflow-hidden shrink-0 shadow-inner">
-              <img
+              <BlurImage
                 src={pet.avatarUrl}
                 alt={pet.name}
                 className="w-full h-full object-cover"

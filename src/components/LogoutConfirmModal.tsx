@@ -5,15 +5,17 @@ import { useApp } from '../context/AppContext';
 interface LogoutConfirmModalProps {
   isOpen: boolean;
   onClose: () => void;
+  onAfterLogout?: () => void;
 }
 
-export function LogoutConfirmModal({ isOpen, onClose }: LogoutConfirmModalProps) {
+export function LogoutConfirmModal({ isOpen, onClose, onAfterLogout }: LogoutConfirmModalProps) {
   const { logoutUserWithFirebase } = useApp();
 
   if (!isOpen) return null;
 
   const handleConfirm = async () => {
     onClose();
+    if (onAfterLogout) onAfterLogout();
     await logoutUserWithFirebase();
   };
 

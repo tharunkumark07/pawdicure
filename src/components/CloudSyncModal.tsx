@@ -117,8 +117,12 @@ export function CloudSyncModal({
             disabled={loading}
             className="px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-100 text-xs font-bold text-slate-700 flex items-center gap-1 shadow-2xs transition"
           >
-            <RefreshCw className={`w-3 h-3 ${loading ? 'animate-spin text-[#ff6b4a]' : ''}`} />
-            <span>Sync</span>
+            {loading ? (
+              <div className="skeleton-shimmer w-3 h-3 rounded-sm" />
+            ) : (
+              <RefreshCw className="w-3 h-3" />
+            )}
+            <span>{loading ? 'Syncing...' : 'Sync'}</span>
           </button>
         </div>
 

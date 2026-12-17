@@ -23,6 +23,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { VaccineRecord } from '../types';
+import { BlurImage } from '../components/ui/BlurImage';
 
 interface Clinic {
   id: string;
@@ -450,7 +451,7 @@ export function NearbyCareView() {
           {/* Active Overlay Card for map selection */}
           {selectedClinic ? (
             <div className="absolute bottom-4 left-4 right-4 bg-white/95 backdrop-blur-md p-4 rounded-2xl border border-slate-200 shadow-xl text-left flex gap-3 animate-in slide-in-from-bottom-3 duration-200 z-30">
-              <img
+              <BlurImage
                 src={selectedClinic.image}
                 alt={selectedClinic.name}
                 className="w-16 h-16 rounded-xl object-cover shrink-0"
@@ -528,7 +529,7 @@ export function NearbyCareView() {
               >
                 {/* Header Profile */}
                 <div className="flex items-start gap-3">
-                  <img
+                  <BlurImage
                     src={clinic.image}
                     alt={clinic.name}
                     className="w-20 h-20 rounded-2xl object-cover shrink-0"

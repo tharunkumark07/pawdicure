@@ -12,6 +12,7 @@ import {
   Activity,
 } from 'lucide-react';
 import { InviteMemberModal } from '../components/InviteMemberModal';
+import { BlurImage } from '../components/ui/BlurImage';
 
 export function FamilyCareView() {
   const {
@@ -68,7 +69,7 @@ export function FamilyCareView() {
               className="p-4 rounded-3xl bg-[var(--card-bg)] border border-[var(--card-border)] shadow-xs flex items-center justify-between gap-3 hover:border-[var(--primary)]/30 transition"
             >
               <div className="flex items-center gap-3">
-                <img
+                <BlurImage
                   src={member.avatar}
                   alt={member.name}
                   className="w-12 h-12 rounded-2xl object-cover ring-2 ring-[var(--primary)]/10"

@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { ProductItem } from '../types';
 import { INITIAL_PRODUCTS } from '../lib/mockData';
+import { BlurImage } from '../components/ui/BlurImage';
 
 export function StoreView() {
   const {
@@ -158,7 +159,7 @@ export function StoreView() {
               <div className="relative aspect-square w-full bg-slate-100 overflow-hidden cursor-pointer"
                 onClick={() => navigate(`/store/product/${product.id}`)}
               >
-                <img
+                <BlurImage
                   src={product.image}
                   alt={product.title}
                   className="w-full h-full object-cover group-hover:scale-105 transition duration-300"

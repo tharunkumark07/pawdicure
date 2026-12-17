@@ -14,6 +14,7 @@ import {
   Navigation,
 } from 'lucide-react';
 import { PlaceItem } from '../types';
+import { BlurImage } from '../components/ui/BlurImage';
 
 export function ExploreView() {
   const { householdData, togglePlaceFavorite, showToast } = useApp();
@@ -177,7 +178,7 @@ export function ExploreView() {
                 className="bg-[var(--card-bg)] rounded-3xl p-4 border border-[var(--card-border)] shadow-xs hover:border-[var(--primary)]/30 transition space-y-3"
               >
                 <div className="flex items-start gap-3">
-                  <img
+                  <BlurImage
                     src={place.image}
                     alt={place.name}
                     className="w-20 h-20 rounded-2xl object-cover shrink-0"
@@ -276,7 +277,7 @@ export function ExploreView() {
             onClick={() => setSelectedPlace(null)}
           />
           <div className="relative w-full max-w-sm bg-white rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl z-10 space-y-3 animate-in zoom-in-95 duration-200">
-            <img
+            <BlurImage
               src={selectedPlace.image}
               alt={selectedPlace.name}
               className="w-full h-36 rounded-2xl object-cover"

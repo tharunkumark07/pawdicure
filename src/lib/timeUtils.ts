@@ -1,8 +1,4 @@
-/**
- * PAWdiCURE Centralized Time & Date Utilities
- * Ensures consistent handling of user local timezone, time-aware greetings,
- * and reliable daily care cycle dates across Home, Timeline, Calendar, Stats & Reminders.
- */
+
 
 // Detect user's configured or browser timezone safely
 export const getUserTimezone = (fallback: string = 'Asia/Kolkata'): string => {

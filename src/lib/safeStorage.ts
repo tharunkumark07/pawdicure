@@ -2,46 +2,73 @@
 const memoryStorage: Record<string, string> = {};
 const memorySessionStorage: Record<string, string> = {};
 
+function getBrowserLocalStorage(): Storage | null {
+  try {
+    if (typeof window !== 'undefined' && 'localStorage' in window && window.localStorage) {
+      return window.localStorage;
+    }
+  } catch {
+    // Access denied in sandboxed iframe
+  }
+  return null;
+}
+
+function getBrowserSessionStorage(): Storage | null {
+  try {
+    if (typeof window !== 'undefined' && 'sessionStorage' in window && window.sessionStorage) {
+      return window.sessionStorage;
+    }
+  } catch {
+    // Access denied in sandboxed iframe
+  }
+  return null;
+}
+
 export const safeStorage = {
   getItem(key: string): string | null {
     try {
-      if (typeof window === 'undefined' || !window.localStorage) return null;
-      return localStorage.getItem(key);
+      const storage = getBrowserLocalStorage();
+      if (storage) {
+        return storage.getItem(key);
+      }
     } catch (e) {
-      console.warn(`[SafeStorage] Blocked or failed reading key "${key}":`, e);
-      return memoryStorage[key] || null;
+      console.warn(`[SafeStorage] Blocked reading key "${key}":`, e);
     }
+    return memoryStorage[key] || null;
   },
 
   setItem(key: string, value: string): void {
     try {
-      if (typeof window !== 'undefined' && window.localStorage) {
-        localStorage.setItem(key, value);
+      const storage = getBrowserLocalStorage();
+      if (storage) {
+        storage.setItem(key, value);
       }
     } catch (e) {
-      console.warn(`[SafeStorage] Blocked or failed writing key "${key}":`, e);
+      console.warn(`[SafeStorage] Blocked writing key "${key}":`, e);
     }
     memoryStorage[key] = value;
   },
 
   removeItem(key: string): void {
     try {
-      if (typeof window !== 'undefined' && window.localStorage) {
-        localStorage.removeItem(key);
+      const storage = getBrowserLocalStorage();
+      if (storage) {
+        storage.removeItem(key);
       }
     } catch (e) {
-      console.warn(`[SafeStorage] Blocked or failed removing key "${key}":`, e);
+      console.warn(`[SafeStorage] Blocked removing key "${key}":`, e);
     }
     delete memoryStorage[key];
   },
 
   clear(): void {
     try {
-      if (typeof window !== 'undefined' && window.localStorage) {
-        localStorage.clear();
+      const storage = getBrowserLocalStorage();
+      if (storage) {
+        storage.clear();
       }
     } catch (e) {
-      console.warn('[SafeStorage] Blocked or failed clearing storage:', e);
+      console.warn('[SafeStorage] Blocked clearing storage:', e);
     }
     for (const key in memoryStorage) {
       delete memoryStorage[key];
@@ -52,47 +79,51 @@ export const safeStorage = {
 export const safeSessionStorage = {
   getItem(key: string): string | null {
     try {
-      if (typeof window === 'undefined' || !window.sessionStorage) return null;
-      return sessionStorage.getItem(key);
+      const storage = getBrowserSessionStorage();
+      if (storage) {
+        return storage.getItem(key);
+      }
     } catch (e) {
-      console.warn(`[SafeSessionStorage] Blocked or failed reading key "${key}":`, e);
-      return memorySessionStorage[key] || null;
+      console.warn(`[SafeSessionStorage] Blocked reading key "${key}":`, e);
     }
+    return memorySessionStorage[key] || null;
   },
 
   setItem(key: string, value: string): void {
     try {
-      if (typeof window !== 'undefined' && window.sessionStorage) {
-        sessionStorage.setItem(key, value);
+      const storage = getBrowserSessionStorage();
+      if (storage) {
+        storage.setItem(key, value);
       }
     } catch (e) {
-      console.warn(`[SafeSessionStorage] Blocked or failed writing key "${key}":`, e);
+      console.warn(`[SafeSessionStorage] Blocked writing key "${key}":`, e);
     }
     memorySessionStorage[key] = value;
   },
 
   removeItem(key: string): void {
     try {
-      if (typeof window !== 'undefined' && window.sessionStorage) {
-        sessionStorage.removeItem(key);
+      const storage = getBrowserSessionStorage();
+      if (storage) {
+        storage.removeItem(key);
       }
     } catch (e) {
-      console.warn(`[SafeSessionStorage] Blocked or failed removing key "${key}":`, e);
+      console.warn(`[SafeSessionStorage] Blocked removing key "${key}":`, e);
     }
     delete memorySessionStorage[key];
   },
 
   clear(): void {
     try {
-      if (typeof window !== 'undefined' && window.sessionStorage) {
-        sessionStorage.clear();
+      const storage = getBrowserSessionStorage();
+      if (storage) {
+        storage.clear();
       }
     } catch (e) {
-      console.warn('[SafeSessionStorage] Blocked or failed clearing storage:', e);
+      console.warn('[SafeSessionStorage] Blocked clearing storage:', e);
     }
     for (const key in memorySessionStorage) {
       delete memorySessionStorage[key];
     }
   }
 };
-

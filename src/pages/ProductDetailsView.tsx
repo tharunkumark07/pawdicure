@@ -13,6 +13,7 @@ import {
   Gift,
 } from 'lucide-react';
 import { INITIAL_PRODUCTS } from '../lib/mockData';
+import { BlurImage } from '../components/ui/BlurImage';
 
 interface ProductDetailsViewProps {
   productId: string;
@@ -39,7 +40,7 @@ export function ProductDetailsView({ productId }: ProductDetailsViewProps) {
   const product = allProducts.find((p) => p.id === productId);
   const wishlist = householdData.wishlist || [];
   const isWishlisted = product ? wishlist.includes(product.id) : false;
-  const currentPoints = userProfile ? (userProfile.pawPoints ?? 0) : (householdData.pawPoints ?? 4820);
+  const currentPoints = userProfile ? (userProfile.pawPoints ?? 0) : (householdData.pawPoints ?? 0);
 
   if (!product) {
     return (
@@ -95,7 +96,7 @@ export function ProductDetailsView({ productId }: ProductDetailsViewProps) {
       {/* Main Product Card */}
       <div className="bg-[var(--card-bg)] rounded-3xl p-4 sm:p-6 border border-[var(--card-border)] shadow-xs space-y-5">
         <div className="aspect-4/3 w-full rounded-2xl overflow-hidden bg-[var(--background-alt)] relative">
-          <img
+          <BlurImage
             src={product.image}
             alt={product.title}
             className="w-full h-full object-cover"

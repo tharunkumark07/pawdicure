@@ -17,12 +17,10 @@ import {
   ChevronRight,
   Cloud,
   LogOut,
+  LogIn,
   Sparkles,
   Download,
-  Moon,
-  Sun,
   Palette,
-  Clock,
   Dog,
   Cat,
   Share2,
@@ -31,7 +29,7 @@ import {
 import { UserProfilePhotoModal } from '../components/UserProfilePhotoModal';
 import { LogoutConfirmModal } from '../components/LogoutConfirmModal';
 import { Pet } from '../types';
-import { safeStorage } from '../lib/safeStorage';
+import { BlurImage } from '../components/ui/BlurImage';
 
 export function ProfileView() {
   const {
@@ -50,7 +48,6 @@ export function ProfileView() {
     showToast,
     navigate,
     currentTheme,
-    setCurrentTheme,
     restartTutorial,
   } = useApp();
 
@@ -61,91 +58,17 @@ export function ProfileView() {
   const [isCheckingVerification, setIsCheckingVerification] = useState(false);
   const [resendCooldown, setResendCooldown] = useState(0);
 
-  // Auto theme state
-  const [isAutoTheme, setIsAutoTheme] = useState(() => !safeStorage.getItem('pawdicure_app_theme'));
-
   const availableThemes = [
-    {
-      id: 'sunset',
-      name: 'Sunset Warm',
-      description: 'Coral & Sand',
-      icon: Sparkles,
-      colorSwatch: '#ff6b4a',
-      colorBg: 'bg-[#ff6b4a]',
-    },
-    {
-      id: 'forest',
-      name: 'Forest Fresh',
-      description: 'Emerald & Mint',
-      icon: Sun,
-      colorSwatch: '#059669',
-      colorBg: 'bg-[#059669]',
-    },
-    {
-      id: 'royal',
-      name: 'Royal Ocean',
-      description: 'Sapphire & Blue',
-      icon: Sun,
-      colorSwatch: '#2563eb',
-      colorBg: 'bg-[#2563eb]',
-    },
-    {
-      id: 'purple',
-      name: 'Lavender Dream',
-      description: 'Violet & Purple',
-      icon: Sparkles,
-      colorSwatch: '#7c3aed',
-      colorBg: 'bg-[#7c3aed]',
-    },
-    {
-      id: 'dark',
-      name: 'Midnight Dark',
-      description: 'Slate & Indigo',
-      icon: Moon,
-      colorSwatch: '#818cf8',
-      colorBg: 'bg-[#818cf8]',
-    },
-    {
-      id: 'glossy-black',
-      name: 'Glossy Onyx',
-      description: 'High Contrast Black',
-      icon: Moon,
-      colorSwatch: '#09090b',
-      colorBg: 'bg-[#09090b]',
-    },
-    {
-      id: 'light',
-      name: 'Crisp Light',
-      description: 'Bright Amber',
-      icon: Sun,
-      colorSwatch: '#f97316',
-      colorBg: 'bg-[#f97316]',
-    },
+    { id: 'morning', name: 'Morning Sunshine' },
+    { id: 'afternoon', name: 'Afternoon Sun' },
+    { id: 'sunset', name: 'Evening Sunset' },
+    { id: 'night', name: 'Night Scenery (OLED)' },
+    { id: 'forest', name: 'Forest Fresh' },
+    { id: 'royal', name: 'Royal Ocean' },
+    { id: 'purple', name: 'Lavender Dream' },
+    { id: 'glossy-black', name: 'Glossy Onyx' },
+    { id: 'light', name: 'Crisp Light' },
   ];
-
-  const handleSelectTheme = (themeId: string, themeName: string) => {
-    safeStorage.setItem('pawdicure_app_theme', themeId);
-    setIsAutoTheme(false);
-    setCurrentTheme(themeId);
-    showToast(`App theme set to ${themeName}! 🎨`, 'success', '✨');
-  };
-
-  const handleToggleAutoTheme = (enable: boolean) => {
-    if (enable) {
-      safeStorage.removeItem('pawdicure_app_theme');
-      setIsAutoTheme(true);
-      const hour = new Date().getHours();
-      let autoId = 'sunset';
-      if (hour >= 5 && hour < 12) autoId = 'forest';
-      else if (hour >= 12 && hour < 18) autoId = 'royal';
-      setCurrentTheme(autoId);
-      showToast('Auto Time-of-Day theme enabled! 🌅', 'info', '🕒');
-    } else {
-      safeStorage.setItem('pawdicure_app_theme', currentTheme);
-      setIsAutoTheme(false);
-      showToast('Theme locked to manual selection.', 'info', '🎨');
-    }
-  };
 
   // Countdown timer for email resend cooldown
   React.useEffect(() => {
@@ -223,8 +146,14 @@ export function ProfileView() {
   const handleManualSync = async () => {
     setIsSyncingCloud(true);
     try {
-      await forceCloudSync();
-      showToast('Cloud database synchronized! ☁️', 'success', '🔄');
+      const synced = await forceCloudSync();
+      if (synced) {
+        showToast('Cloud database synchronized! ☁️', 'success', '🔄');
+      } else {
+        showToast('Saved locally — cloud sync pending.', 'info', '💾');
+      }
+    } catch (err: any) {
+      showToast(err?.message || 'Cloud sync failed. Please try again.', 'error');
     } finally {
       setIsSyncingCloud(false);
     }
@@ -258,7 +187,7 @@ export function ProfileView() {
       />
 
       {/* 1. Hero Profile Header Card */}
-      <div className="relative overflow-hidden rounded-3xl bg-[var(--card-bg)] border border-[var(--card-border)] shadow-md p-5 sm:p-6">
+      <div className="surface-textured relative overflow-hidden rounded-3xl bg-[var(--card-bg)] border border-[var(--card-border)] shadow-md p-5 sm:p-6">
         {/* Background Ambient Glow */}
         <div className="absolute top-0 right-0 w-64 h-64 bg-[var(--primary)]/10 rounded-full blur-3xl pointer-events-none -mr-20 -mt-20" />
         <div className="absolute bottom-0 left-0 w-48 h-48 bg-amber-500/10 rounded-full blur-2xl pointer-events-none -ml-10 -mb-10" />
@@ -268,23 +197,24 @@ export function ProfileView() {
           <div className="relative group shrink-0">
             <div className="relative w-24 h-24 sm:w-28 sm:h-28 rounded-full overflow-hidden ring-4 ring-[var(--primary)]/20 shadow-lg bg-[var(--primary)]/10 flex items-center justify-center">
               {currentPhoto ? (
-                <img
+                <BlurImage
                   src={currentPhoto}
                   alt={displayName}
+                  referrerPolicy="no-referrer"
                   className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
                   onError={(e) => {
                     (e.target as HTMLElement).style.display = 'none';
                   }}
                 />
               ) : (
-                <div className="w-full h-full bg-[var(--primary)]/10 flex items-center justify-center text-[var(--primary)] font-heading font-black text-3xl select-none">
+                <div className="w-full h-full bg-[var(--primary)]/15 flex items-center justify-center text-[var(--primary)] font-display font-bold text-3xl select-none">
                   {(preferredName || displayName || 'P').charAt(0).toUpperCase()}
                 </div>
               )}
               <button
                 type="button"
                 onClick={() => setIsPhotoModalOpen(true)}
-                className="absolute inset-0 bg-slate-900/40 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center text-white text-[10px] font-bold cursor-pointer"
+                className="absolute inset-0 bg-slate-900/40 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center text-white text-xs font-bold cursor-pointer"
                 title="Change profile picture"
               >
                 <Camera className="w-5 h-5 mb-0.5" />
@@ -296,30 +226,30 @@ export function ProfileView() {
             <button
               type="button"
               onClick={() => setIsPhotoModalOpen(true)}
-              className="absolute bottom-0 right-0 p-2 rounded-full bg-[var(--primary)] text-white shadow-md border-2 border-white hover:scale-110 active:scale-95 transition-transform cursor-pointer"
+              className="absolute bottom-0 right-0 p-2 rounded-full bg-[var(--primary)] text-white shadow-md border-2 border-[var(--card-bg)] hover:scale-110 active:scale-95 transition-transform cursor-pointer"
               title="Change Profile Picture"
             >
-              <Camera className="w-3.5 h-3.5" />
+              <Camera className="w-4 h-4" />
             </button>
           </div>
 
           {/* User Info & Identity */}
           <div className="flex-1 min-w-0 space-y-1.5">
             <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
-              <h1 className="font-heading font-black text-xl sm:text-2xl text-[var(--text)] tracking-tight">
+              <h1 className="font-display font-bold text-2xl sm:text-3xl text-[var(--text)] tracking-tight">
                 {preferredName || displayName}
               </h1>
-              <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 text-[10px] font-extrabold flex items-center gap-1">
-                <ShieldCheck className="w-3 h-3" />
+              <span className="px-3 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25 text-xs font-bold flex items-center gap-1">
+                <ShieldCheck className="w-3.5 h-3.5" />
                 <span>Verified Parent</span>
               </span>
             </div>
 
-            <p className="text-xs text-[var(--text-muted)] font-medium">
+            <p className="text-xs sm:text-sm text-[var(--text-muted)] font-medium">
               {email || 'Guest Companion Caregiver'}
             </p>
 
-            <p className="text-xs text-[var(--text)] italic pt-0.5 max-w-md">
+            <p className="text-xs sm:text-sm text-[var(--text)] italic pt-0.5 max-w-md">
               "{bio}"
             </p>
 
@@ -328,45 +258,45 @@ export function ProfileView() {
               <button
                 type="button"
                 onClick={() => setIsPhotoModalOpen(true)}
-                className="px-3 py-1.5 rounded-xl bg-[var(--primary)]/10 hover:bg-[var(--primary)]/20 border border-[var(--primary)]/20 text-[var(--primary)] text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-2xs"
+                className="px-3.5 py-2 rounded-xl bg-[var(--primary)]/15 hover:bg-[var(--primary)]/25 border border-[var(--primary)]/25 text-[var(--primary)] text-xs sm:text-sm font-bold transition flex items-center gap-1.5 cursor-pointer shadow-2xs min-h-[40px]"
               >
-                <Camera className="w-3.5 h-3.5" />
+                <Camera className="w-4 h-4" />
                 <span>Change Photo</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => setIsEditingInfo(!isEditingInfo)}
-                className="px-3 py-1.5 rounded-xl bg-[var(--card-bg)] hover:bg-[var(--primary)]/5 border border-[var(--card-border)] text-[var(--text)] text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-2xs"
+                className="px-3.5 py-2 rounded-xl bg-[var(--background-alt)] hover:bg-[var(--primary)]/10 border border-[var(--card-border)] text-[var(--text)] text-xs sm:text-sm font-bold transition flex items-center gap-1.5 cursor-pointer shadow-2xs min-h-[40px]"
               >
-                <Edit3 className="w-3.5 h-3.5 text-[var(--text-muted)]" />
+                <Edit3 className="w-4 h-4 text-[var(--text-muted)]" />
                 <span>{isEditingInfo ? 'Close Editor' : 'Edit Profile'}</span>
               </button>
 
               <button
                 type="button"
                 onClick={handleShareProfile}
-                className="px-3 py-1.5 rounded-xl bg-[var(--card-bg)] hover:bg-[var(--primary)]/5 border border-[var(--card-border)] text-[var(--text-muted)] text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
+                className="px-3.5 py-2 rounded-xl bg-[var(--background-alt)] hover:bg-[var(--primary)]/10 border border-[var(--card-border)] text-[var(--text-muted)] text-xs sm:text-sm font-bold transition flex items-center gap-1.5 cursor-pointer min-h-[40px]"
                 title="Share Profile"
               >
-                <Share2 className="w-3.5 h-3.5" />
+                <Share2 className="w-4 h-4" />
               </button>
             </div>
           </div>
         </div>
 
         {/* Quick Stats Banner */}
-        <div className="grid grid-cols-3 gap-2 mt-5 pt-4 border-t border-[var(--card-border)]">
+        <div className="grid grid-cols-3 gap-2.5 mt-5 pt-4 border-t border-[var(--card-border)]">
           <button
             type="button"
             onClick={() => navigate('/rewards')}
-            className="p-2.5 rounded-2xl bg-[var(--primary)]/5 hover:bg-[var(--primary)]/10 border border-[var(--primary)]/15 transition flex flex-col items-center justify-center text-center cursor-pointer group"
+            className="p-3 rounded-2xl bg-[var(--primary)]/10 hover:bg-[var(--primary)]/15 border border-[var(--primary)]/20 transition flex flex-col items-center justify-center text-center cursor-pointer group min-h-[68px]"
           >
-            <div className="flex items-center gap-1 text-[var(--primary)] font-black text-base sm:text-lg">
+            <div className="flex items-center gap-1 text-[var(--primary)] font-mono font-bold text-lg sm:text-xl">
               <Gift className="w-4 h-4" />
               <span>{householdData.pawPoints || 0}</span>
             </div>
-            <span className="text-[10px] font-bold text-[var(--text-muted)] group-hover:text-[var(--primary)] mt-0.5">
+            <span className="text-xs font-bold text-[var(--text-muted)] group-hover:text-[var(--primary)] mt-0.5">
               Paw Points →
             </span>
           </button>
@@ -374,13 +304,13 @@ export function ProfileView() {
           <button
             type="button"
             onClick={() => navigate('/home')}
-            className="p-2.5 rounded-2xl bg-amber-500/5 hover:bg-amber-500/10 border border-amber-500/15 transition flex flex-col items-center justify-center text-center cursor-pointer group"
+            className="p-3 rounded-2xl bg-amber-500/10 hover:bg-amber-500/15 border border-amber-500/20 transition flex flex-col items-center justify-center text-center cursor-pointer group min-h-[68px]"
           >
-            <div className="flex items-center gap-1 text-amber-600 dark:text-amber-400 font-black text-base sm:text-lg">
+            <div className="flex items-center gap-1 text-amber-600 dark:text-amber-400 font-mono font-bold text-lg sm:text-xl">
               <Flame className="w-4 h-4 fill-amber-500/30" />
-              <span>{activePet.streakDays ?? householdData.streakDays ?? 5}d</span>
+              <span>{activePet.streakDays ?? householdData.streakDays ?? 0}d</span>
             </div>
-            <span className="text-[10px] font-bold text-[var(--text-muted)] group-hover:text-amber-600 mt-0.5">
+            <span className="text-xs font-bold text-[var(--text-muted)] group-hover:text-amber-600 mt-0.5">
               Care Streak
             </span>
           </button>
@@ -388,13 +318,13 @@ export function ProfileView() {
           <button
             type="button"
             onClick={() => navigate('/badges')}
-            className="p-2.5 rounded-2xl bg-purple-500/5 hover:bg-purple-500/10 border border-purple-500/15 transition flex flex-col items-center justify-center text-center cursor-pointer group"
+            className="p-3 rounded-2xl bg-purple-500/10 hover:bg-purple-500/15 border border-purple-500/20 transition flex flex-col items-center justify-center text-center cursor-pointer group min-h-[68px]"
           >
-            <div className="flex items-center gap-1 text-purple-600 dark:text-purple-400 font-black text-base sm:text-lg">
+            <div className="flex items-center gap-1 text-purple-600 dark:text-purple-400 font-mono font-bold text-lg sm:text-xl">
               <Award className="w-4 h-4" />
-              <span>{(householdData.trophies || []).filter((t) => t.unlocked).length || 8}</span>
+              <span>{(householdData.trophies || []).filter((t) => t.unlocked).length}</span>
             </div>
-            <span className="text-[10px] font-bold text-[var(--text-muted)] group-hover:text-purple-600 mt-0.5">
+            <span className="text-xs font-bold text-[var(--text-muted)] group-hover:text-purple-600 mt-0.5">
               Badges Won →
             </span>
           </button>
@@ -508,17 +438,17 @@ export function ProfileView() {
       )}
 
       {/* 3. My Companions Roster */}
-      <div className="rounded-3xl bg-[var(--card-bg)] border border-[var(--card-border)] p-5 shadow-xs space-y-3.5">
-        <div className="flex items-center justify-between">
+      <div className="surface-textured rounded-3xl bg-[var(--card-bg)] border border-[var(--card-border)] p-5 shadow-xs space-y-3.5">
+        <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-2xl bg-orange-500/10 text-[var(--primary)] flex items-center justify-center">
-              <Dog className="w-4 h-4" />
+            <div className="w-9 h-9 rounded-2xl bg-orange-500/15 text-[var(--primary)] flex items-center justify-center shrink-0">
+              <Dog className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="font-heading font-black text-sm text-[var(--text)]">
+              <h2 className="font-display font-bold text-base sm:text-lg text-[var(--text)]">
                 Household Companions
               </h2>
-              <p className="text-[11px] text-[var(--text-muted)]">
+              <p className="text-xs sm:text-sm text-[var(--text-muted)]">
                 {petList.length} registered {petList.length === 1 ? 'pet' : 'pets'}
               </p>
             </div>
@@ -527,9 +457,9 @@ export function ProfileView() {
           <button
             type="button"
             onClick={() => setIsAddPetOpen(true)}
-            className="px-3 py-1.5 rounded-xl bg-[var(--primary)] text-white text-xs font-bold hover:opacity-90 transition flex items-center gap-1 cursor-pointer shadow-2xs"
+            className="px-3.5 py-2 rounded-xl bg-[var(--primary)] text-white text-xs sm:text-sm font-bold hover:opacity-90 transition flex items-center gap-1.5 cursor-pointer shadow-2xs min-h-[40px] shrink-0"
           >
-            <Plus className="w-3.5 h-3.5" />
+            <Plus className="w-4 h-4" />
             <span>Add Pet</span>
           </button>
         </div>
@@ -544,33 +474,34 @@ export function ProfileView() {
                   setActivePetId(pet.id);
                   showToast(`Switched active companion to ${pet.name}! 🐾`, 'info');
                 }}
-                className={`p-3 rounded-2xl border transition-all cursor-pointer flex items-center gap-3 ${
+                className={`p-3.5 rounded-2xl border transition-all cursor-pointer flex items-center gap-3 min-h-[68px] ${
                   isActive
-                    ? 'bg-[var(--primary)]/10 border-[var(--primary)]/40 shadow-xs'
-                    : 'bg-[var(--background)] border-[var(--card-border)] hover:border-[var(--primary)]/30'
+                    ? 'bg-[var(--primary)]/15 border-[var(--primary)]/40 shadow-xs'
+                    : 'bg-[var(--background-alt)] border-[var(--card-border)] hover:border-[var(--primary)]/30'
                 }`}
               >
-                <img
+                <BlurImage
                   src={pet.avatarUrl}
                   alt={pet.name}
+                  referrerPolicy="no-referrer"
                   className="w-12 h-12 rounded-xl object-cover ring-2 ring-[var(--primary)]/20 shrink-0"
                 />
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-center justify-between">
-                    <span className="font-heading font-bold text-xs text-[var(--text)] truncate">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-display font-bold text-sm sm:text-base text-[var(--text)] truncate">
                       {pet.name}
                     </span>
                     {isActive ? (
-                      <span className="text-[9px] font-extrabold text-[var(--primary)] bg-[var(--primary)]/15 px-2 py-0.5 rounded-full">
+                      <span className="text-xs font-bold text-[var(--primary)] bg-[var(--primary)]/15 px-2.5 py-0.5 rounded-full shrink-0">
                         Active
                       </span>
                     ) : (
-                      <span className="text-[9px] text-[var(--text-muted)] hover:text-[var(--primary)]">
-                        Tap to select
+                      <span className="text-xs text-[var(--text-muted)] hover:text-[var(--primary)] shrink-0">
+                        Select
                       </span>
                     )}
                   </div>
-                  <p className="text-[10px] text-[var(--text-muted)] truncate">
+                  <p className="text-xs text-[var(--text-muted)] truncate mt-0.5">
                     {pet.breed} • {pet.age}
                   </p>
                 </div>
@@ -580,115 +511,45 @@ export function ProfileView() {
         </div>
       </div>
 
-      {/* 4. App Preferences & Appearance */}
-      <div className="rounded-3xl bg-[var(--card-bg)] border border-[var(--card-border)] p-5 shadow-xs space-y-4">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8.5 h-8.5 rounded-2xl bg-[var(--primary)]/10 text-[var(--primary)] flex items-center justify-center">
-              <Palette className="w-4 h-4" />
-            </div>
-            <div>
-              <h2 className="font-heading font-black text-sm text-[var(--text)]">
-                App Appearance & Theme
-              </h2>
-              <p className="text-[11px] text-[var(--text-muted)]">
-                Customize visual theme and ambient palette
-              </p>
-            </div>
+      {/* 4. App Preferences & Appearance (Managed in Settings) */}
+      <div className="surface-textured rounded-3xl bg-[var(--card-bg)] border border-[var(--card-border)] p-5 shadow-xs flex items-center justify-between flex-wrap gap-3">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-2xl bg-[var(--primary)]/15 text-[var(--primary)] flex items-center justify-center shrink-0">
+            <Palette className="w-5 h-5" />
           </div>
-
-          <span className="text-[10px] font-extrabold px-2.5 py-1 rounded-full bg-[var(--primary)]/10 text-[var(--primary)] border border-[var(--primary)]/20 capitalize">
-            {availableThemes.find((t) => t.id === currentTheme)?.name || currentTheme}
-          </span>
-        </div>
-
-        {/* Auto Time-of-Day Toggle */}
-        <div className="p-3.5 rounded-2xl bg-[var(--background)] border border-[var(--card-border)] flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <Clock className="w-4 h-4 text-[var(--primary)]" />
-            <div>
-              <span className="block text-xs font-bold text-[var(--text)]">
-                Auto Time-of-Day Theme
-              </span>
-              <span className="block text-[10px] text-[var(--text-muted)]">
-                {isAutoTheme ? 'Active: Changes theme at Morning, Afternoon & Evening' : 'Manual mode: Theme locked to your selection'}
-              </span>
-            </div>
+          <div>
+            <h2 className="font-display font-bold text-base sm:text-lg text-[var(--text)]">
+              App Theme &amp; Display
+            </h2>
+            <p className="text-xs sm:text-sm text-[var(--text-muted)]">
+              Current: <strong className="text-[var(--text)]">{availableThemes.find((t) => t.id === currentTheme)?.name || currentTheme}</strong>
+            </p>
           </div>
-          <button
-            type="button"
-            onClick={() => handleToggleAutoTheme(!isAutoTheme)}
-            className={`w-11 h-6 rounded-full transition-colors relative p-0.5 cursor-pointer ${
-              isAutoTheme ? 'bg-[var(--primary)]' : 'bg-slate-300 dark:bg-slate-700'
-            }`}
-          >
-            <div
-              className={`w-5 h-5 rounded-full bg-white shadow-md transform transition-transform ${
-                isAutoTheme ? 'translate-x-5' : 'translate-x-0'
-              }`}
-            />
-          </button>
         </div>
 
-        {/* Theme Grid */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 pt-1">
-          {availableThemes.map((theme) => {
-            const isSelected = currentTheme === theme.id;
-            const Icon = theme.icon;
-
-            return (
-              <button
-                key={theme.id}
-                type="button"
-                onClick={() => handleSelectTheme(theme.id, theme.name)}
-                className={`p-3 rounded-2xl border text-left transition relative flex flex-col justify-between gap-2 cursor-pointer ${
-                  isSelected
-                    ? 'bg-[var(--primary)]/10 border-[var(--primary)] ring-2 ring-[var(--primary)]/20 shadow-xs'
-                    : 'bg-[var(--background)] border-[var(--card-border)] hover:border-[var(--primary)]/30'
-                }`}
-              >
-                <div className="flex items-center justify-between w-full">
-                  <div className="flex items-center gap-1.5">
-                    <span
-                      className="w-3.5 h-3.5 rounded-full border border-white/60 shadow-2xs inline-block"
-                      style={{ backgroundColor: theme.colorSwatch }}
-                    />
-                    <Icon className={`w-3.5 h-3.5 ${isSelected ? 'text-[var(--primary)]' : 'text-[var(--text-muted)]'}`} />
-                  </div>
-                  {isSelected && (
-                    <div className="w-4 h-4 rounded-full bg-[var(--primary)] text-white flex items-center justify-center">
-                      <Check className="w-2.5 h-2.5 stroke-[3]" />
-                    </div>
-                  )}
-                </div>
-
-                <div>
-                  <span className={`block text-xs font-bold ${isSelected ? 'text-[var(--primary)]' : 'text-[var(--text)]'}`}>
-                    {theme.name}
-                  </span>
-                  <span className="block text-[9px] text-[var(--text-muted)] truncate">
-                    {theme.description}
-                  </span>
-                </div>
-              </button>
-            );
-          })}
-        </div>
+        <button
+          type="button"
+          onClick={() => navigate('/settings')}
+          className="px-4 py-2.5 rounded-2xl bg-[var(--primary)] text-white text-xs sm:text-sm font-bold hover:opacity-90 transition shadow-xs cursor-pointer active:scale-95 shrink-0 min-h-[42px] flex items-center gap-1.5"
+        >
+          <span>Change Theme in Settings</span>
+          <ChevronRight className="w-4 h-4" />
+        </button>
       </div>
 
       {/* Email Verification Status Card (for registered accounts) */}
       {currentUser && !currentUser.isAnonymous && (
-        <div className={`rounded-3xl border p-5 shadow-xs space-y-3.5 ${
+        <div className={`surface-textured rounded-3xl border p-5 shadow-xs space-y-3.5 ${
           currentUser.emailVerified
             ? 'bg-emerald-500/5 border-emerald-500/20'
             : 'bg-amber-500/5 border-amber-500/25'
         }`}>
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-start gap-3">
-              <div className={`w-9 h-9 rounded-2xl flex items-center justify-center shrink-0 ${
+              <div className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 ${
                 currentUser.emailVerified
-                  ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
-                  : 'bg-amber-500/10 text-amber-600 dark:text-amber-400'
+                  ? 'bg-emerald-500/15 text-emerald-500'
+                  : 'bg-amber-500/15 text-amber-500'
               }`}>
                 {currentUser.emailVerified ? (
                   <ShieldCheck className="w-5 h-5" />
@@ -697,23 +558,23 @@ export function ProfileView() {
                 )}
               </div>
               <div>
-                <div className="flex items-center gap-2">
-                  <h3 className="font-heading font-black text-sm text-[var(--text)]">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h3 className="font-display font-bold text-base text-[var(--text)]">
                     {currentUser.emailVerified ? 'Email Verified' : 'Email Not Verified'}
                   </h3>
-                  <span className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full ${
+                  <span className={`text-xs font-extrabold px-2.5 py-0.5 rounded-full ${
                     currentUser.emailVerified
-                      ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
-                      : 'bg-amber-500/15 text-amber-800 dark:text-amber-300'
+                      ? 'bg-emerald-500/15 text-emerald-500'
+                      : 'bg-amber-500/15 text-amber-500'
                   }`}>
                     {currentUser.emailVerified ? 'Secure' : 'Action Required'}
                   </span>
                 </div>
-                <p className="text-xs text-[var(--text-muted)] mt-0.5">
+                <p className="text-xs sm:text-sm text-[var(--text-muted)] mt-0.5">
                   {currentUser.email || 'Your account email'}
                 </p>
                 {!currentUser.emailVerified && (
-                  <p className="text-[11px] text-amber-800 dark:text-amber-300 mt-1 font-medium">
+                  <p className="text-xs text-amber-500 mt-1 font-medium">
                     Please verify your email address to ensure seamless account recovery and security.
                   </p>
                 )}
@@ -722,14 +583,14 @@ export function ProfileView() {
           </div>
 
           {!currentUser.emailVerified && (
-            <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-amber-500/15">
+            <div className="flex flex-wrap items-center gap-2.5 pt-2 border-t border-amber-500/15">
               <button
                 type="button"
                 onClick={handleResendVerification}
                 disabled={resendCooldown > 0}
-                className="px-3.5 py-2 rounded-xl bg-[var(--primary)] text-white text-xs font-bold shadow-xs hover:opacity-95 transition disabled:opacity-50 flex items-center gap-1.5 cursor-pointer"
+                className="px-4 py-2.5 rounded-xl bg-[var(--primary)] text-white text-xs sm:text-sm font-bold shadow-xs hover:opacity-95 transition disabled:opacity-50 flex items-center gap-1.5 cursor-pointer min-h-[42px]"
               >
-                <Mail className="w-3.5 h-3.5" />
+                <Mail className="w-4 h-4" />
                 <span>
                   {resendCooldown > 0
                     ? `Resend available in ${resendCooldown}s`
@@ -741,9 +602,13 @@ export function ProfileView() {
                 type="button"
                 onClick={handleCheckVerification}
                 disabled={isCheckingVerification}
-                className="px-3.5 py-2 rounded-xl bg-[var(--card-bg)] hover:bg-[var(--primary)]/5 border border-[var(--card-border)] text-xs font-bold text-[var(--text)] transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                className="px-4 py-2.5 rounded-xl bg-[var(--card-bg)] hover:bg-[var(--primary)]/5 border border-[var(--card-border)] text-xs sm:text-sm font-bold text-[var(--text)] transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50 min-h-[42px]"
               >
-                <Check className={`w-3.5 h-3.5 ${isCheckingVerification ? 'animate-spin' : ''}`} />
+                {isCheckingVerification ? (
+                  <div className="skeleton-shimmer w-4 h-4 rounded-md" />
+                ) : (
+                  <Check className="w-4 h-4" />
+                )}
                 <span>{isCheckingVerification ? 'Checking...' : 'Check Verification Status'}</span>
               </button>
             </div>
@@ -752,17 +617,17 @@ export function ProfileView() {
       )}
 
       {/* 5. Cloud Sync & Data Backup */}
-      <div className="rounded-3xl bg-[var(--card-bg)] border border-[var(--card-border)] p-5 shadow-xs space-y-3.5">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-2xl bg-blue-500/10 text-blue-500 flex items-center justify-center">
-              <Cloud className="w-4 h-4" />
+      <div className="surface-textured rounded-3xl bg-[var(--card-bg)] border border-[var(--card-border)] p-5 shadow-xs space-y-4">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-2xl bg-blue-500/15 text-blue-500 flex items-center justify-center shrink-0">
+              <Cloud className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="font-heading font-black text-sm text-[var(--text)]">
-                Cloud Sync & Data
+              <h2 className="font-display font-bold text-base sm:text-lg text-[var(--text)]">
+                Cloud Sync &amp; Data
               </h2>
-              <p className="text-[11px] text-[var(--text-muted)]">
+              <p className="text-xs sm:text-sm text-[var(--text-muted)]">
                 {currentUser?.isAnonymous
                   ? 'Guest Sandbox Mode'
                   : `Signed in as ${currentUser?.email || 'Authenticated User'}`}
@@ -774,60 +639,86 @@ export function ProfileView() {
             type="button"
             onClick={handleManualSync}
             disabled={isSyncingCloud}
-            className="px-3 py-1.5 rounded-xl bg-blue-500/10 hover:bg-blue-500/20 text-blue-600 dark:text-blue-400 border border-blue-500/20 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+            className="px-4 py-2 rounded-xl bg-blue-500/15 hover:bg-blue-500/25 text-blue-500 border border-blue-500/25 text-xs sm:text-sm font-bold transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50 min-h-[42px] shrink-0"
           >
-            <Cloud className={`w-3.5 h-3.5 ${isSyncingCloud ? 'animate-spin' : ''}`} />
+            {isSyncingCloud ? (
+              <div className="skeleton-shimmer w-4 h-4 rounded-md" />
+            ) : (
+              <Cloud className="w-4 h-4" />
+            )}
             <span>{isSyncingCloud ? 'Syncing...' : 'Sync Now'}</span>
           </button>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 pt-1">
+        <div className="flex flex-wrap items-center gap-2.5 pt-1">
           <button
             type="button"
             onClick={exportData}
-            className="px-3.5 py-2 rounded-2xl bg-[var(--background)] hover:bg-[var(--card-border)]/40 border border-[var(--card-border)] text-xs font-bold text-[var(--text)] transition flex items-center gap-2 cursor-pointer"
+            className="px-4 py-2.5 rounded-2xl bg-[var(--background-alt)] hover:bg-[var(--card-border)]/40 border border-[var(--card-border)] text-xs sm:text-sm font-bold text-[var(--text)] transition flex items-center gap-2 cursor-pointer min-h-[42px]"
           >
-            <Download className="w-3.5 h-3.5 text-slate-500" />
+            <Download className="w-4 h-4 text-[var(--text-muted)]" />
             <span>Download Data Backup (JSON)</span>
           </button>
 
           <button
             type="button"
             onClick={() => navigate('/settings')}
-            className="px-3.5 py-2 rounded-2xl bg-[var(--background)] hover:bg-[var(--card-border)]/40 border border-[var(--card-border)] text-xs font-bold text-[var(--text)] transition flex items-center gap-2 cursor-pointer"
+            className="px-4 py-2.5 rounded-2xl bg-[var(--background-alt)] hover:bg-[var(--card-border)]/40 border border-[var(--card-border)] text-xs sm:text-sm font-bold text-[var(--text)] transition flex items-center gap-2 cursor-pointer min-h-[42px]"
           >
             <span>More Settings →</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={async () => {
+              await logoutUserWithFirebase();
+            }}
+            className="px-4 py-2.5 rounded-2xl bg-[var(--primary)]/12 hover:bg-[var(--primary)]/20 border border-[var(--primary)]/25 text-xs sm:text-sm font-bold text-[var(--primary)] transition flex items-center gap-2 cursor-pointer min-h-[42px]"
+          >
+            <LogIn className="w-4 h-4" />
+            <span>{currentUser?.isAnonymous ? 'Sign In / Create Account' : 'Switch Account (Login Page)'}</span>
           </button>
         </div>
       </div>
 
       {/* 5.5 Interactive Tour Trigger */}
-      <div className="rounded-3xl bg-[var(--card-bg)] border border-[var(--card-border)] p-5 shadow-xs flex items-center justify-between flex-wrap gap-3">
+      <div className="surface-textured rounded-3xl bg-[var(--card-bg)] border border-[var(--card-border)] p-5 shadow-xs flex items-center justify-between flex-wrap gap-3">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-2xl bg-[var(--primary)]/10 text-[var(--primary)] flex items-center justify-center font-bold shrink-0">
+          <div className="w-10 h-10 rounded-2xl bg-[var(--primary)]/15 text-[var(--primary)] flex items-center justify-center font-bold shrink-0">
             <Compass className="w-5 h-5" />
           </div>
           <div>
-            <h3 className="font-heading font-black text-sm text-[var(--text)]">Interactive Guided App Tour</h3>
-            <p className="text-xs text-[var(--text-muted)]">Replay the step-by-step feature spotlight and tutorial anytime</p>
+            <h3 className="font-display font-bold text-base sm:text-lg text-[var(--text)]">Interactive Guided App Tour</h3>
+            <p className="text-xs sm:text-sm text-[var(--text-muted)]">Replay the step-by-step feature spotlight and tutorial anytime</p>
           </div>
         </div>
 
         <button
           type="button"
           onClick={restartTutorial}
-          className="px-4 py-2 rounded-2xl bg-[var(--primary)] text-white text-xs font-extrabold hover:bg-[var(--primary-hover)] transition shadow-xs cursor-pointer active:scale-95 shrink-0"
+          className="px-4 py-2.5 rounded-2xl bg-[var(--primary)] text-white text-xs sm:text-sm font-extrabold hover:bg-[var(--primary-hover)] transition shadow-xs cursor-pointer active:scale-95 shrink-0 min-h-[42px]"
         >
-          Start Tour 🚀
+          Start Tour
         </button>
       </div>
 
-      {/* 6. Sign Out Button */}
-      <div className="pt-2">
+      {/* 6. Sign Out / Go to Login Page */}
+      <div className="pt-2 grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <button
+          type="button"
+          onClick={async () => {
+            await logoutUserWithFirebase();
+          }}
+          className="w-full py-3.5 px-4 rounded-3xl bg-[var(--primary)]/10 hover:bg-[var(--primary)]/20 border border-[var(--primary)]/25 text-[var(--primary)] font-bold text-sm transition flex items-center justify-center gap-2 cursor-pointer shadow-2xs min-h-[48px]"
+        >
+          <LogIn className="w-4 h-4" />
+          <span>Go to Login / Sign Up Page</span>
+        </button>
+
         <button
           type="button"
           onClick={() => setShowLogoutModal(true)}
-          className="w-full py-3.5 px-4 rounded-3xl bg-rose-500/10 hover:bg-rose-500/15 border border-rose-500/25 text-rose-600 dark:text-rose-400 font-bold text-xs transition flex items-center justify-center gap-2 cursor-pointer shadow-2xs"
+          className="w-full py-3.5 px-4 rounded-3xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/25 text-rose-500 font-bold text-sm transition flex items-center justify-center gap-2 cursor-pointer shadow-2xs min-h-[48px]"
         >
           <LogOut className="w-4 h-4" />
           <span>Sign Out of PAWdiCURE</span>

@@ -60,19 +60,19 @@ export function NotificationsView() {
   return (
     <div className="flex flex-col w-full pb-14 space-y-4 animate-in fade-in duration-200">
       {/* Header */}
-      <div className="bg-[var(--card-bg)] p-4 sm:p-5 rounded-3xl border border-[var(--card-border)] shadow-xs flex items-center justify-between">
+      <div className="bg-[var(--card-bg)]/90 backdrop-blur-md p-4 sm:p-5 rounded-3xl border border-[var(--card-border)] shadow-xs flex items-center justify-between">
         <div>
           <div className="flex items-center gap-2">
             <h1 className="font-heading font-black text-xl text-[var(--text)]">
               Notification Center
             </h1>
             {unreadNotificationCount > 0 && (
-              <span className="text-[10px] font-bold text-white bg-[var(--primary)] px-2 py-0.5 rounded-full">
+              <span className="text-[10px] font-black text-white bg-[var(--primary)] px-2 py-0.5 rounded-full shadow-2xs">
                 {unreadNotificationCount} new
               </span>
             )}
           </div>
-          <p className="text-xs text-[var(--text-muted)] mt-0.5">
+          <p className="text-xs text-[var(--text-muted)] mt-0.5 font-medium">
             Vital alerts, upcoming care schedules &amp; rewards
           </p>
         </div>
@@ -195,8 +195,8 @@ export function NotificationsView() {
                 onClick={() => handleNotificationClick(n)}
                 className={`p-4 rounded-3xl border transition cursor-pointer flex items-start justify-between gap-3 select-none active:scale-99 ${
                   n.read
-                    ? 'bg-[var(--card-bg)] border-[var(--card-border)] shadow-2xs opacity-80 hover:opacity-100'
-                    : 'bg-[var(--primary)]/5 border-[var(--primary)]/20 shadow-xs hover:border-[var(--primary)]/30'
+                    ? 'bg-[var(--card-bg)]/85 backdrop-blur-md border-[var(--card-border)] shadow-2xs opacity-85 hover:opacity-100'
+                    : 'bg-[var(--primary)]/8 backdrop-blur-md border-[var(--primary)]/30 shadow-xs hover:border-[var(--primary)]/50'
                 }`}
               >
                 <div className="flex items-start gap-3">

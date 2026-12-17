@@ -10,6 +10,7 @@ import {
   CreditCard,
   Sparkles,
 } from 'lucide-react';
+import { BlurImage } from '../components/ui/BlurImage';
 
 export function CartView() {
   const {
@@ -153,7 +154,7 @@ export function CartView() {
                 className="flex items-center justify-between gap-3 pb-3 border-b border-slate-100 last:border-0 last:pb-0"
               >
                 <div className="flex items-center gap-3">
-                  <img
+                  <BlurImage
                     src={item.product.image}
                     alt={item.product.title}
                     className="w-16 h-16 rounded-2xl object-cover shrink-0"

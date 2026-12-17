@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { motion, useMotionValue, useSpring, animate, AnimatePresence } from 'framer-motion';
+import { motion, useMotionValue, useSpring, animate, AnimatePresence } from 'motion/react';
 import { Sparkles, TrendingUp } from 'lucide-react';
 import { safeNumber } from '../lib/formatters';
 

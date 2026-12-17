@@ -1,138 +1,197 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useApp } from '../context/AppContext';
 import { Gauge } from '../components/Gauge';
 import { AnimatedChart } from '../components/AnimatedChart';
 import { WeeklyHealthChart } from '../components/WeeklyHealthChart';
 import { ShinyText } from '../components/ui/reactbits/ShinyText';
-import { GradientText } from '../components/ui/reactbits/GradientText';
+import { getUserLocalDate, getUserLocalTime } from '../lib/timeUtils';
 import {
   Activity,
   Footprints,
   Flame,
   Droplet,
   Heart,
-  Moon,
   TrendingUp,
   Plus,
   Sparkles,
-  Calendar,
-  ShieldCheck,
-  Scale,
   Brain,
-  Info,
   Award,
   Zap,
+  ShieldCheck,
 } from 'lucide-react';
 
 export function StatsView() {
   const {
     activePet,
-    logActivity,
-    refreshWater,
-    showToast,
+    activities = [],
+    householdData,
+    logPetActivity,
   } = useApp();
 
-  // 5 Core Pillars Mapping for Overall Wellness Gauge
+  const petActivities = useMemo(
+    () => activities.filter((a) => !a.petId || a.petId === activePet.id),
+    [activities, activePet.id]
+  );
+
+  // 5 Core Pillars Mapping for Overall Wellness Gauge (0-based unless user has progress)
   const pillars = activePet.affinityPillars || [];
-  const getPillarLevel = (key: string, fallback: number) => {
+  const getPillarLevel = (key: string) => {
     const p = pillars.find((item) => item.name.toLowerCase().includes(key) || item.id.toLowerCase().includes(key));
-    return p ? p.level * 10 : fallback;
+    return p ? Math.min(100, Math.max(0, (p.level || 0) * 10)) : 0;
   };
-  const hygieneVal = Math.min(100, Math.max(15, getPillarLevel('hygiene', 85)));
-  const nutritionVal = Math.min(100, Math.max(15, activePet.nutritionPercent ?? getPillarLevel('nutrition', 88)));
-  const hydrationVal = Math.min(100, Math.max(15, activePet.hydrationPercent ?? getPillarLevel('hydration', 77)));
-  const activityVal = Math.min(100, Math.max(15, getPillarLevel('activity', 92)));
-  const careVal = Math.min(100, Math.max(15, activePet.careScore ?? getPillarLevel('medical', 90)));
+  const hygieneVal = getPillarLevel('hygiene') || getPillarLevel('grooming');
+  const nutritionVal = Math.min(100, Math.max(0, activePet.nutritionPercent ?? 0));
+  const hydrationVal = Math.min(100, Math.max(0, activePet.hydrationPercent ?? 0));
+  const stepsToday = Math.max(0, activePet.stepsToday ?? 0);
+  const stepsGoalVal = Math.max(1, activePet.stepsGoal || 10000);
+  const activityVal = Math.min(100, Math.round((stepsToday / stepsGoalVal) * 100));
+  const careVal = Math.min(100, Math.max(0, activePet.careScore ?? 0));
 
-  const overallWellness = Number(((hygieneVal + nutritionVal + hydrationVal + activityVal + careVal) / 5).toFixed(3));
+  const overallWellness = Number(((hygieneVal + nutritionVal + hydrationVal + activityVal + careVal) / 5).toFixed(1));
 
-  // Safe KPI calculations capped at max 3 decimal places
-  const stepsToday = activePet.stepsToday ?? (activePet.species === 'Cat' ? 3200 : 8250);
-  const formattedStepsToday = Number(stepsToday.toFixed(3));
-  const stepsGoalVal = activePet.stepsGoal || 10000;
-  const stepsPercent = Number(((stepsToday / (stepsGoalVal || 1)) * 100).toFixed(3));
+  // Real KPI calculations starting from 0 and rising dynamically
+  const formattedStepsToday = Math.round(stepsToday);
+  const stepsPercent = Number(Math.min(100, (stepsToday / stepsGoalVal) * 100).toFixed(1));
 
-  const caloriesBurned = activePet.caloriesBurned ?? (activePet.species === 'Cat' ? 145 : 420);
-  const formattedCalories = Number(caloriesBurned.toFixed(3));
-  const dailyCaloriesGoal = activePet.dailyCaloriesGoal || (activePet.species === 'Cat' ? 240 : 1240);
-  const formattedCaloriesGoal = Number(dailyCaloriesGoal.toFixed(3));
+  const caloriesBurned = Math.max(0, activePet.caloriesBurned ?? 0);
+  const formattedCalories = Math.round(caloriesBurned);
+  const dailyCaloriesGoal = Math.max(1, activePet.dailyCaloriesGoal || (activePet.species === 'Cat' ? 240 : 1240));
+  const formattedCaloriesGoal = Math.round(dailyCaloriesGoal);
 
-  const hydrationPercent = activePet.hydrationPercent ?? 77;
-  const formattedHydrationPercent = Number(hydrationPercent.toFixed(3));
-  const hydrationMl = activePet.currentMl ?? activePet.hydrationMl ?? (activePet.species === 'Cat' ? 180 : 580);
-  const formattedHydrationMl = Number(hydrationMl.toFixed(3));
-  const goalMl = activePet.goalMl ?? (activePet.species === 'Cat' ? 250 : 750);
-  const formattedGoalMl = Number(goalMl.toFixed(3));
+  const hydrationMl = Math.max(0, activePet.currentMl ?? activePet.hydrationMl ?? 0);
+  const goalMl = Math.max(1, activePet.goalMl ?? (activePet.species === 'Cat' ? 250 : 750));
+  const hydrationPercent = Math.min(100, Math.round(activePet.hydrationPercent ?? (hydrationMl / goalMl) * 100));
+  const formattedHydrationPercent = hydrationPercent;
+  const formattedHydrationMl = Math.round(hydrationMl);
+  const formattedGoalMl = Math.round(goalMl);
 
-  const restingBpm = activePet.restingBpm ?? 74;
-  const formattedRestingBpm = Number(restingBpm.toFixed(3));
+  const restingBpm = Math.max(0, activePet.restingBpm ?? 0);
+  const formattedRestingBpm = Math.round(restingBpm);
 
   const [activeMetric, setActiveMetric] = useState<'steps' | 'calories' | 'hydration' | 'heart'>('steps');
   const [activeTab, setActiveTab] = useState<'Biometrics' | 'Telemetry' | 'Wellness' | 'History'>('Biometrics');
 
-  // 7-day step history data for AnimatedChart
+  const todayKey = getUserLocalDate();
   const isDog = activePet.species !== 'Cat';
-  const stepsGoal = activePet.stepsGoal || 10000;
-  const weeklyStepsData = [
-    { label: 'Mon', value: isDog ? 8400 : 3100, secondary: `${isDog ? 410 : 135} kcal • 40m` },
-    { label: 'Tue', value: isDog ? 10200 : 3800, secondary: `${isDog ? 490 : 160} kcal • 55m` },
-    { label: 'Wed', value: isDog ? 7600 : 2900, secondary: `${isDog ? 370 : 120} kcal • 35m` },
-    { label: 'Thu', value: isDog ? 11500 : 4200, secondary: `${isDog ? 540 : 180} kcal • 65m` },
-    { label: 'Fri', value: isDog ? 9100 : 3400, secondary: `${isDog ? 430 : 145} kcal • 45m` },
-    { label: 'Sat', value: isDog ? 12800 : 4500, secondary: `${isDog ? 610 : 195} kcal • 75m` },
-    { label: 'Sun', value: activePet.stepsToday ?? (isDog ? 8250 : 3200), secondary: `${activePet.caloriesBurned ?? (isDog ? 420 : 145)} kcal • 50m` },
-  ];
+  const stepsGoal = stepsGoalVal;
 
-  const weeklyCaloriesData = [
-    { label: 'Mon', value: isDog ? 380 : 130, secondary: 'Agility Run' },
-    { label: 'Tue', value: isDog ? 450 : 155, secondary: 'Active Catch' },
-    { label: 'Wed', value: isDog ? 350 : 120, secondary: 'Daily Routine' },
-    { label: 'Thu', value: isDog ? 510 : 175, secondary: 'Sniffari Walk' },
-    { label: 'Fri', value: isDog ? 410 : 140, secondary: 'Lawn Agility' },
-    { label: 'Sat', value: isDog ? 580 : 190, secondary: 'Park Hike' },
-    { label: 'Sun', value: Math.round(activePet.caloriesBurned ?? (isDog ? 420 : 145)), secondary: 'Today' },
-  ];
+  // Build real 7-day rolling window ending today from logged activities & today's activePet totals
+  const last7Days = useMemo(() => {
+    const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    const result: { dateKey: string; label: string; isToday: boolean }[] = [];
+    const now = new Date();
+    for (let offset = 6; offset >= 0; offset--) {
+      const d = new Date(now);
+      d.setDate(now.getDate() - offset);
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      const dateKey = `${y}-${m}-${day}`;
+      result.push({
+        dateKey,
+        label: dayNames[d.getDay()],
+        isToday: dateKey === todayKey,
+      });
+    }
+    return result;
+  }, [todayKey]);
 
-  const weeklyHydrationData = [
-    { label: 'Mon', value: isDog ? 720 : 230, secondary: 'Goal Reached' },
-    { label: 'Tue', value: isDog ? 780 : 260, secondary: 'Goal Reached' },
-    { label: 'Wed', value: isDog ? 680 : 220, secondary: 'Optimal Level' },
-    { label: 'Thu', value: isDog ? 820 : 280, secondary: 'Max Hydrated' },
-    { label: 'Fri', value: isDog ? 750 : 240, secondary: 'Goal Reached' },
-    { label: 'Sat', value: isDog ? 850 : 290, secondary: 'Max Hydrated' },
-    { label: 'Sun', value: Math.round(activePet.currentMl ?? activePet.hydrationMl ?? (isDog ? 580 : 180)), secondary: 'Today' },
-  ];
+  const weeklyStepsData = useMemo(() => {
+    return last7Days.map((d) => {
+      const dayActs = petActivities.filter((a) => a.date === d.dateKey);
+      const actSteps = dayActs.reduce((sum, a) => sum + (a.stepsEstimated || 0), 0);
+      const actKcal = dayActs.reduce((sum, a) => sum + (a.caloriesBurned || 0), 0);
+      const actMins = dayActs.reduce((sum, a) => sum + (a.durationMinutes || 0), 0);
+      const val = d.isToday ? Math.max(stepsToday, actSteps) : actSteps;
+      const kcal = d.isToday ? Math.max(caloriesBurned, actKcal) : actKcal;
+      return {
+        label: d.label,
+        value: Math.round(val),
+        secondary: `${Math.round(kcal)} kcal • ${actMins}m`,
+      };
+    });
+  }, [last7Days, petActivities, stepsToday, caloriesBurned]);
 
-  const weeklyHeartData = [
-    { label: 'Mon', value: isDog ? 72 : 110, secondary: 'Regular Sinus' },
-    { label: 'Tue', value: isDog ? 74 : 112, secondary: 'Regular Sinus' },
-    { label: 'Wed', value: isDog ? 75 : 115, secondary: 'Regular Sinus' },
-    { label: 'Thu', value: isDog ? 71 : 108, secondary: 'Regular Sinus' },
-    { label: 'Fri', value: isDog ? 73 : 111, secondary: 'Regular Sinus' },
-    { label: 'Sat', value: isDog ? 76 : 114, secondary: 'Regular Sinus' },
-    { label: 'Sun', value: Math.round(activePet.restingBpm ?? (isDog ? 74 : 110)), secondary: 'Today' },
-  ];
+  const weeklyCaloriesData = useMemo(() => {
+    return last7Days.map((d) => {
+      const dayActs = petActivities.filter((a) => a.date === d.dateKey);
+      const actKcal = dayActs.reduce((sum, a) => sum + (a.caloriesBurned || 0), 0);
+      const val = d.isToday ? Math.max(caloriesBurned, actKcal) : actKcal;
+      const topTitle = dayActs[0]?.title || (d.isToday ? 'Today' : 'No logs');
+      return {
+        label: d.label,
+        value: Math.round(val),
+        secondary: topTitle,
+      };
+    });
+  }, [last7Days, petActivities, caloriesBurned]);
 
-  // 6-Month Vitality & Endurance log data for AnimatedChart
-  const vitalityScore = Math.min(98, Math.round(overallWellness + 4));
-  const vitalityHistoryData = [
-    { label: 'Apr', value: 88 },
-    { label: 'May', value: 90 },
-    { label: 'Jun', value: 91 },
-    { label: 'Jul', value: 93 },
-    { label: 'Aug', value: 95 },
-    { label: 'Sep', value: vitalityScore },
-  ];
+  const weeklyHydrationData = useMemo(() => {
+    return last7Days.map((d) => {
+      const val = d.isToday ? hydrationMl : 0;
+      return {
+        label: d.label,
+        value: Math.round(val),
+        secondary: d.isToday ? (val >= goalMl ? 'Goal Reached' : `${hydrationPercent}% of goal`) : 'No logs',
+      };
+    });
+  }, [last7Days, hydrationMl, goalMl, hydrationPercent]);
 
-  const handleLogWalk = () => {
-    logActivity(
-      'walk',
-      `Afternoon Agility Walk with ${activePet.name}`,
-      35,
-      1200
-    );
-    showToast(`Logged 35m walk (+1,200 steps, +50 XP)!`, 'success', '🐕');
+  const weeklyHeartData = useMemo(() => {
+    return last7Days.map((d) => ({
+      label: d.label,
+      value: d.isToday ? formattedRestingBpm : 0,
+      secondary: d.isToday ? (formattedRestingBpm > 0 ? 'Logged BPM' : 'No reading') : 'No reading',
+    }));
+  }, [last7Days, formattedRestingBpm]);
+
+  // 6-Month Vitality & Activity trend built from real logged activities + current careScore
+  const vitalityScore = Math.min(100, Math.round(overallWellness));
+  const vitalityHistoryData = useMemo(() => {
+    const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const now = new Date();
+    const months: { key: string; label: string; isCurrent: boolean }[] = [];
+    for (let offset = 5; offset >= 0; offset--) {
+      const d = new Date(now.getFullYear(), now.getMonth() - offset, 1);
+      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+      months.push({
+        key,
+        label: monthNames[d.getMonth()],
+        isCurrent: offset === 0,
+      });
+    }
+    return months.map((m) => {
+      const monthActs = petActivities.filter((a) => (a.date || '').startsWith(m.key));
+      const monthScore = Math.min(100, monthActs.length * 10);
+      return {
+        label: m.label,
+        value: m.isCurrent ? Math.max(vitalityScore, monthScore) : monthScore,
+      };
+    });
+  }, [petActivities, vitalityScore]);
+
+  const todayActivities = useMemo(
+    () => petActivities.filter((a) => a.date === todayKey),
+    [petActivities, todayKey]
+  );
+  const todayActiveMins = todayActivities.reduce((sum, a) => sum + (a.durationMinutes || 0), 0);
+  const todayTrainingTrials = todayActivities.filter((a) => a.activityType === 'training').length;
+  const totalLoggedDays = new Set(petActivities.map((a) => a.date)).size;
+
+  const handleLogWalk = async () => {
+    await logPetActivity({
+      petId: activePet.id,
+      activityType: 'walk',
+      title: `Agility Walk with ${activePet.name}`,
+      durationMinutes: 35,
+      stepsEstimated: isDog ? 3500 : 1200,
+      intensity: 'moderate',
+      date: getUserLocalDate(),
+      startTime: getUserLocalTime(),
+      source: 'manual',
+      xpEarned: 35,
+    });
   };
 
   const TabButton = ({ label }: { label: 'Biometrics' | 'Telemetry' | 'Wellness' | 'History' }) => (
@@ -163,20 +222,20 @@ export function StatsView() {
             <ShinyText text="PAW Insights &amp; Analytics" speed={4} />
           </span>
           <h1 className="font-heading font-black text-2xl sm:text-3xl text-slate-900 tracking-tight">
-            <span className="text-[var(--primary)]">{activePet.name}'s Premium Telemetry</span>
+            <span className="text-[var(--primary)]">{activePet.name}'s Telemetry</span>
           </h1>
           <p className="text-xs sm:text-sm text-slate-600 mt-1 font-medium">
-            Realtime high-precision biometric tracking &amp; predictive diagnostic advice
+            Dynamic care metrics synced directly from {activePet.name}'s Firebase records
           </p>
         </div>
 
         <button
           type="button"
           onClick={handleLogWalk}
-          className="px-4 py-2.5 rounded-2xl bg-[#ff6b4a] hover:bg-[#ed4d26] text-white text-xs sm:text-sm font-bold flex items-center gap-2 shadow-md shadow-orange-500/20 transition active:scale-95 shrink-0"
+          className="px-4 py-2.5 rounded-2xl bg-[#ff6b4a] hover:bg-[#ed4d26] text-white text-xs sm:text-sm font-bold flex items-center gap-2 shadow-md shadow-orange-500/20 transition active:scale-95 shrink-0 cursor-pointer"
         >
           <Plus className="w-4 h-4" />
-          <span>Log Walk</span>
+          <span>Log 35m Walk</span>
         </button>
       </div>
 
@@ -208,13 +267,13 @@ export function StatsView() {
               <Gauge 
                 value={stepsPercent} 
                 label="Daily Steps" 
-                sublabel={`${stepsToday} / ${stepsGoal} steps`} 
+                sublabel={`${formattedStepsToday.toLocaleString()} / ${stepsGoal.toLocaleString()} steps`} 
                 color="orange"
                 unit="%"
                 icon={<Footprints className="w-4 h-4" />}
               />
               <Gauge 
-                value={(formattedCalories / formattedCaloriesGoal) * 100} 
+                value={Math.min(100, Number(((formattedCalories / formattedCaloriesGoal) * 100).toFixed(1)))} 
                 label="Calories Burned" 
                 sublabel={`${formattedCalories} / ${formattedCaloriesGoal} kcal`} 
                 color="rose"
@@ -230,9 +289,9 @@ export function StatsView() {
                 icon={<Droplet className="w-4 h-4" />}
               />
               <Gauge 
-                value={(formattedRestingBpm / (activePet.species === 'Cat' ? 160 : 120)) * 100} 
+                value={formattedRestingBpm > 0 ? Math.min(100, Math.round((formattedRestingBpm / (activePet.species === 'Cat' ? 160 : 120)) * 100)) : 0} 
                 label="Heart Rate" 
-                sublabel={`${formattedRestingBpm} BPM`} 
+                sublabel={formattedRestingBpm > 0 ? `${formattedRestingBpm} BPM` : '0 BPM (Unlogged)'} 
                 color="indigo"
                 unit="%"
                 icon={<Heart className="w-4 h-4" />}
@@ -275,7 +334,7 @@ export function StatsView() {
                   <AnimatedChart 
                     data={weeklyStepsData} 
                     title="Step Dynamics" 
-                    subtitle="High-fidelity step tracking over the active 7-day cycle"
+                    subtitle="Logged step tracking over the active 7-day cycle"
                     color="orange"
                     unit="steps"
                     goalValue={stepsGoal}
@@ -286,7 +345,7 @@ export function StatsView() {
                   <AnimatedChart 
                     data={weeklyCaloriesData} 
                     title="Energy Expenditure" 
-                    subtitle="Calibrated kcal burn based on activity intensity"
+                    subtitle="Calibrated kcal burn based on logged activities"
                     color="rose"
                     unit="kcal"
                     goalValue={formattedCaloriesGoal}
@@ -296,8 +355,8 @@ export function StatsView() {
                 {activeMetric === 'hydration' && (
                   <AnimatedChart 
                     data={weeklyHydrationData} 
-                    title="Intracellular Hydration" 
-                    subtitle="Volumetric water intake tracking & optimization"
+                    title="Hydration Intake" 
+                    subtitle="Volumetric water intake tracking"
                     color="indigo"
                     unit="ml"
                     goalValue={formattedGoalMl}
@@ -307,8 +366,8 @@ export function StatsView() {
                 {activeMetric === 'heart' && (
                   <AnimatedChart 
                     data={weeklyHeartData} 
-                    title="Cardiac Resonance" 
-                    subtitle="Resting heart rate monitoring for early stress detection"
+                    title="Cardiac Rate" 
+                    subtitle="Resting heart rate readings when recorded"
                     color="indigo"
                     unit="BPM"
                     icon={<Heart className="w-4 h-4" />}
@@ -329,7 +388,7 @@ export function StatsView() {
                 <Gauge 
                   value={overallWellness} 
                   label="Overall Wellness Quotient" 
-                  sublabel="Aggregated health score" 
+                  sublabel="Aggregated from logged nutrition, hydration & activity" 
                   color="emerald"
                   unit="%"
                   icon={<ShieldCheck className="w-5 h-5" />}
@@ -339,9 +398,11 @@ export function StatsView() {
                     <Brain className="w-6 h-6" />
                   </div>
                   <div>
-                    <h4 className="text-xs font-black text-[var(--text)] uppercase tracking-wider">Predictive Insight</h4>
+                    <h4 className="text-xs font-black text-[var(--text)] uppercase tracking-wider">Live Wellness Summary</h4>
                     <p className="text-[11px] text-[var(--text-muted)] leading-relaxed mt-0.5">
-                      {activePet.name}'s wellness has improved by <span className="text-emerald-600 font-bold">4.2%</span> since last week. Optimal sleep cycles are contributing to lower cortisol markers.
+                      {petActivities.length > 0 || (activePet.mealsToday ?? 0) > 0 || hydrationMl > 0
+                        ? `${activePet.name}'s current wellness quotient is ${overallWellness}% across ${petActivities.length} logged activities and ${activePet.mealsToday ?? 0} meals.`
+                        : `Log ${activePet.name}'s first meal, hydration, or walk to start tracking dynamic wellness trends.`}
                     </p>
                   </div>
                 </div>
@@ -362,7 +423,7 @@ export function StatsView() {
                   <AnimatedChart 
                     data={vitalityHistoryData} 
                     title="Vitality &amp; Endurance Index" 
-                    subtitle="6-month cardio stamina &amp; agility trend"
+                    subtitle="6-month logged activity &amp; care trend"
                     color="indigo"
                     unit="%"
                     goalValue={95}
@@ -372,13 +433,13 @@ export function StatsView() {
                 <div className="bg-[var(--card-bg)] rounded-[2.5rem] border border-[var(--card-border)] p-6 space-y-4">
                   <div className="flex items-center gap-2 pb-2 border-b border-[var(--card-border)]">
                     <TrendingUp className="w-4 h-4 text-[var(--primary)]" />
-                    <h4 className="text-xs font-black text-[var(--text)] uppercase tracking-wider">Recent Biometrics</h4>
+                    <h4 className="text-xs font-black text-[var(--text)] uppercase tracking-wider">Registered Summary</h4>
                   </div>
                   <div className="space-y-4">
                     {[
-                      { label: 'Vitality Index', value: `${vitalityScore}%`, change: '+2.4%', status: 'peak' },
-                      { label: 'Sleep Quality', value: '9.4 hrs', change: '+0.5h', status: 'improving' },
-                      { label: 'Daily Activity', value: '52 mins', change: '+8m', status: 'optimal' },
+                      { label: 'Vitality Index', value: `${vitalityScore}%`, detail: `${householdData.streakDays ?? activePet.streakDays ?? 0}d streak` },
+                      { label: 'Active Days Logged', value: `${totalLoggedDays} days`, detail: `${petActivities.length} records` },
+                      { label: 'Today Activity', value: `${todayActiveMins} mins`, detail: `${formattedStepsToday.toLocaleString()} steps` },
                     ].map((item, idx) => (
                       <div key={idx} className="flex items-center justify-between">
                         <div>
@@ -386,15 +447,11 @@ export function StatsView() {
                           <p className="text-xs font-black text-[var(--text)]">{item.value}</p>
                         </div>
                         <div className="text-right">
-                          <p className={`text-[10px] font-black ${item.status === 'stable' ? 'text-slate-400' : 'text-emerald-500'}`}>{item.change}</p>
-                          <p className="text-[9px] text-[var(--text-muted)] opacity-40 uppercase font-bold">{item.status}</p>
+                          <p className="text-[10px] font-black text-emerald-500">{item.detail}</p>
                         </div>
                       </div>
                     ))}
                   </div>
-                  <button className="w-full py-3 bg-[var(--background-alt)] border border-[var(--card-border)] rounded-2xl text-[10px] font-black uppercase tracking-widest text-[var(--text-muted)] hover:text-[var(--text)] transition cursor-pointer">
-                    View Full Clinical History
-                  </button>
                 </div>
               </div>
             </motion.div>
@@ -417,13 +474,13 @@ export function StatsView() {
               {activePet.name}'s Fitness Achievements
             </h2>
             <p className="text-xs text-slate-500 font-medium">
-              Track earned trophies and active badges by maintaining health targets.
+              Track earned trophies and active badges from real daily care targets.
             </p>
           </div>
           
           <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-700 font-bold shadow-2xs">
             <Sparkles className="w-3.5 h-3.5 text-amber-500 animate-pulse" />
-            <span>Companion Tier: Elite Tracker</span>
+            <span>{activePet.levelTitle || 'Companion'} • Lvl {activePet.level || 1}</span>
           </div>
         </div>
 
@@ -445,19 +502,19 @@ export function StatsView() {
                   Morning Trailblazer
                 </h3>
                 <p className="text-[11px] text-slate-500 leading-relaxed">
-                  Earned for exceeding 5,000 steps logged during active early hours.
+                  Earned for exceeding 5,000 steps logged today.
                 </p>
               </div>
 
               {/* Progress Bar */}
               <div className="space-y-1">
                 <div className="flex justify-between text-[10px] font-bold text-slate-700">
-                  <span>{stepsToday} / 5,000 steps</span>
-                  <span>{Math.min(100, Math.round((stepsToday / 5000) * 100))}%</span>
+                  <span>{formattedStepsToday.toLocaleString()} / 5,000 steps</span>
+                  <span>{Math.min(100, Math.round((formattedStepsToday / 5000) * 100))}%</span>
                 </div>
                 <div className="h-2 w-full bg-slate-100 rounded-full overflow-hidden">
                   <div
-                    style={{ width: `${Math.min(100, Math.round((stepsToday / 5000) * 100))}%` }}
+                    style={{ width: `${Math.min(100, Math.round((formattedStepsToday / 5000) * 100))}%` }}
                     className="h-full bg-orange-500 rounded-full transition-all duration-500"
                   />
                 </div>
@@ -466,8 +523,8 @@ export function StatsView() {
 
             <div className="pt-2 border-t border-slate-50 flex items-center justify-between text-[10px] font-bold">
               <span className="text-slate-400">STATUS:</span>
-              <span className={stepsToday >= 5000 ? "text-emerald-600 bg-emerald-50 px-2.5 py-0.5 rounded-full" : "text-amber-600 bg-amber-50 px-2.5 py-0.5 rounded-full"}>
-                {stepsToday >= 5000 ? "✓ Unlocked & Claimed" : "⏳ In Progress"}
+              <span className={formattedStepsToday >= 5000 ? "text-emerald-600 bg-emerald-50 px-2.5 py-0.5 rounded-full" : "text-amber-600 bg-amber-50 px-2.5 py-0.5 rounded-full"}>
+                {formattedStepsToday >= 5000 ? "✓ Unlocked" : "⏳ In Progress"}
               </span>
             </div>
           </div>
@@ -487,19 +544,19 @@ export function StatsView() {
                   Hydration Hero Badge
                 </h3>
                 <p className="text-[11px] text-slate-500 leading-relaxed">
-                  Earned by meeting individual daily hydration goals consistently.
+                  Earned by meeting daily hydration goals consistently.
                 </p>
               </div>
 
               {/* Progress Bar */}
               <div className="space-y-1">
                 <div className="flex justify-between text-[10px] font-bold text-slate-700">
-                  <span>{hydrationMl} / {goalMl} ml</span>
-                  <span>{Math.min(100, Math.round((hydrationMl / goalMl) * 100))}%</span>
+                  <span>{formattedHydrationMl} / {formattedGoalMl} ml</span>
+                  <span>{Math.min(100, Math.round((formattedHydrationMl / formattedGoalMl) * 100))}%</span>
                 </div>
                 <div className="h-2 w-full bg-slate-100 rounded-full overflow-hidden">
                   <div
-                    style={{ width: `${Math.min(100, Math.round((hydrationMl / goalMl) * 100))}%` }}
+                    style={{ width: `${Math.min(100, Math.round((formattedHydrationMl / formattedGoalMl) * 100))}%` }}
                     className="h-full bg-sky-500 rounded-full transition-all duration-500"
                   />
                 </div>
@@ -508,8 +565,8 @@ export function StatsView() {
 
             <div className="pt-2 border-t border-slate-50 flex items-center justify-between text-[10px] font-bold">
               <span className="text-slate-400">STATUS:</span>
-              <span className={hydrationMl >= goalMl ? "text-emerald-600 bg-emerald-50 px-2.5 py-0.5 rounded-full" : "text-amber-600 bg-amber-50 px-2.5 py-0.5 rounded-full"}>
-                {hydrationMl >= goalMl ? "✓ Unlocked & Claimed" : "⏳ In Progress"}
+              <span className={formattedHydrationMl >= formattedGoalMl ? "text-emerald-600 bg-emerald-50 px-2.5 py-0.5 rounded-full" : "text-amber-600 bg-amber-50 px-2.5 py-0.5 rounded-full"}>
+                {formattedHydrationMl >= formattedGoalMl ? "✓ Unlocked" : "⏳ In Progress"}
               </span>
             </div>
           </div>
@@ -529,19 +586,19 @@ export function StatsView() {
                   Obedience Champion
                 </h3>
                 <p className="text-[11px] text-slate-500 leading-relaxed">
-                  Earned for practicing positive reinforcement and obedience skill triggers.
+                  Earned by logging 3 positive reinforcement training sessions today.
                 </p>
               </div>
 
               {/* Progress Bar */}
               <div className="space-y-1">
                 <div className="flex justify-between text-[10px] font-bold text-slate-700">
-                  <span>3 / 3 daily trials</span>
-                  <span>100%</span>
+                  <span>{Math.min(3, todayTrainingTrials)} / 3 daily trials</span>
+                  <span>{Math.min(100, Math.round((todayTrainingTrials / 3) * 100))}%</span>
                 </div>
                 <div className="h-2 w-full bg-slate-100 rounded-full overflow-hidden">
                   <div
-                    style={{ width: "100%" }}
+                    style={{ width: `${Math.min(100, Math.round((todayTrainingTrials / 3) * 100))}%` }}
                     className="h-full bg-purple-500 rounded-full transition-all duration-500"
                   />
                 </div>
@@ -550,8 +607,8 @@ export function StatsView() {
 
             <div className="pt-2 border-t border-slate-50 flex items-center justify-between text-[10px] font-bold">
               <span className="text-slate-400">STATUS:</span>
-              <span className="text-emerald-600 bg-emerald-50 px-2.5 py-0.5 rounded-full">
-                ✓ Unlocked &amp; Claimed
+              <span className={todayTrainingTrials >= 3 ? "text-emerald-600 bg-emerald-50 px-2.5 py-0.5 rounded-full" : "text-amber-600 bg-amber-50 px-2.5 py-0.5 rounded-full"}>
+                {todayTrainingTrials >= 3 ? "✓ Unlocked" : "⏳ In Progress"}
               </span>
             </div>
           </div>
@@ -569,4 +626,5 @@ export function StatsView() {
     </div>
   );
 }
+
 

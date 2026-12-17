@@ -174,6 +174,18 @@
           "type": "integer",
           "description": "Secure user reward points balance"
         },
+        "registeredPetsCount": {
+          "type": "integer",
+          "description": "Total number of companions registered under this user account"
+        },
+        "registryNumber": {
+          "type": "string",
+          "description": "Sequential registered user number (e.g., USR-0001)"
+        },
+        "welcomeBonusClaimed": {
+          "type": "boolean",
+          "description": "Whether the one-time welcome bonus has been claimed"
+        },
         "notificationSettings": {
           "type": "object",
           "description": "Granular user level notification settings and Quiet Hours windows.",
@@ -190,6 +202,92 @@
         }
       },
       "required": ["name", "email", "avatar", "theme", "notificationSettings"]
+    },
+    "registryCounter": {
+      "title": "Global Registration Counters",
+      "description": "Monotonic sequential counters for registered users and companion application numbers.",
+      "type": "object",
+      "properties": {
+        "registeredUsersCount": { "type": "integer" },
+        "registeredPetsCount": { "type": "integer" },
+        "updatedAt": { "type": "integer" }
+      },
+      "required": ["registeredUsersCount", "registeredPetsCount", "updatedAt"]
+    },
+    "petProfile": {
+      "title": "Registered Pet Profile",
+      "description": "Registered companion profile with sequential applicationNumber and dynamic care metrics starting at zero.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "species": { "type": "string", "enum": ["Dog", "Cat", "Other"] },
+        "breed": { "type": "string" },
+        "applicationNumber": { "type": "string" },
+        "weight": { "type": "number" },
+        "careScore": { "type": "number" },
+        "level": { "type": "integer" },
+        "xp": { "type": "integer" },
+        "stepsToday": { "type": "integer" },
+        "caloriesBurned": { "type": "integer" },
+        "dailyGramsFed": { "type": "integer" },
+        "dailyCaloriesFed": { "type": "integer" },
+        "hydrationMl": { "type": "integer" },
+        "currentMl": { "type": "integer" },
+        "hydrationPercent": { "type": "integer" },
+        "mealsToday": { "type": "integer" },
+        "streakDays": { "type": "integer" }
+      },
+      "required": ["id", "name", "species", "breed", "applicationNumber"]
+    },
+    "activityRecord": {
+      "title": "Pet Activity Record",
+      "description": "Logged walk, play, training, feeding, or care session for a companion.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "petId": { "type": "string" },
+        "userId": { "type": "string" },
+        "activityType": { "type": "string" },
+        "title": { "type": "string" },
+        "durationMinutes": { "type": "integer" },
+        "date": { "type": "string" },
+        "calories": { "type": "integer" },
+        "xpEarned": { "type": "integer" },
+        "createdAt": { "type": "integer" },
+        "updatedAt": { "type": "integer" }
+      },
+      "required": ["id", "petId", "activityType", "title", "date", "xpEarned", "createdAt", "updatedAt"]
+    },
+    "dailyCycle": {
+      "title": "Pet Daily Cycle Metrics",
+      "description": "Daily accumulated feeding, hydration, and activity totals for a pet.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "date": { "type": "string" },
+        "petId": { "type": "string" },
+        "userId": { "type": "string" },
+        "feeding": { "type": "object" },
+        "water": { "type": "object" },
+        "activities": { "type": "object" },
+        "care": { "type": "object" },
+        "stats": { "type": "object" },
+        "createdAt": { "type": "integer" },
+        "updatedAt": { "type": "integer" }
+      },
+      "required": ["id", "date", "petId", "userId", "createdAt", "updatedAt"]
+    },
+    "guideProgress": {
+      "title": "Care Guide Progress",
+      "description": "Tracks user interaction progress on care guides.",
+      "type": "object",
+      "properties": {
+        "guideId": { "type": "string" },
+        "completed": { "type": "boolean" },
+        "updatedAt": { "type": "integer" }
+      },
+      "required": ["guideId", "updatedAt"]
     },
     "careSettings": {
       "title": "Pet Care Settings & Safety Limits",
@@ -234,8 +332,11 @@
       "type": "object",
       "properties": {
         "householdId": { "type": "string" },
+        "ownerUid": { "type": "string" },
         "syncCode": { "type": "string" },
         "activePetId": { "type": "string" },
+        "pawPoints": { "type": "integer" },
+        "streakDays": { "type": "integer" },
         "vaccinationHistory": {
           "type": "array",
           "items": { "$ref": "#/entities/vaccineRecord" }
@@ -294,7 +395,8 @@
         "points": { "type": "integer" },
         "balanceAfter": { "type": "integer" },
         "description": { "type": "string" },
-        "createdAt": { "type": "integer" }
+        "createdAt": { "type": "integer" },
+        "dateKey": { "type": "string" }
       },
       "required": ["transactionId", "userId", "type", "source", "sourceRecordId", "points", "balanceAfter", "description", "createdAt"]
     },
@@ -355,6 +457,22 @@
     }
   },
   "firestore": {
+    "/registry/counters": {
+      "schema": "registryCounter",
+      "description": "Atomic sequential registration counters for registered users and companion pets."
+    },
+    "/users/{userId}/pets/{petId}": {
+      "schema": "petProfile",
+      "description": "Registered companion profile with sequential applicationNumber and dynamic care stats."
+    },
+    "/users/{userId}/pets/{petId}/activities/{activityId}": {
+      "schema": "activityRecord",
+      "description": "Chronological pet activity records for steps, calories, walks, and care actions."
+    },
+    "/users/{userId}/pets/{petId}/dailyCycles/{date}": {
+      "schema": "dailyCycle",
+      "description": "Daily feeding, hydration, and activity cycle metrics."
+    },
     "/users/{userId}/pets/{petId}/routines/{routineId}": {
       "schema": "routine",
       "description": "Stores personalized custom routines for a specific companion pet."
@@ -374,6 +492,10 @@
     "/users/{userId}": {
       "schema": "userProfile",
       "description": "Stores primary user account metadata and granular notification settings."
+    },
+    "/users/{userId}/guideProgress/{guideId}": {
+      "schema": "guideProgress",
+      "description": "Tracks completion state on care guides."
     },
     "/badges/{badgeId}": {
       "schema": "badge",

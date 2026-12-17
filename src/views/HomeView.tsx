@@ -4,13 +4,19 @@ import { PetCard } from '../components/PetCard';
 import { PetBiometryInsights } from '../components/PetBiometryInsights';
 import { PetActivityTimeline } from '../components/PetActivityTimeline';
 import { TodaysRoutineWidget } from '../components/routine/TodaysRoutineWidget';
+import { AICareInsightsSection } from '../components/AICareInsightsSection';
 import { LogActivityModal } from '../components/LogActivityModal';
 import { DeleteActivityModal } from '../components/DeleteActivityModal';
 import { PetPhotoUploadModal } from '../components/PetPhotoUploadModal';
+import { GalleryWidget } from '../components/GalleryWidget';
+import { AtmosphereWeatherBar } from '../components/AtmosphereWeatherBar';
 import { getTimeAwareGreeting, getUserLocalDate } from '../lib/timeUtils';
 import { useApp } from '../context/AppContext';
 import { safeStorage } from '../lib/safeStorage';
 import { motion, AnimatePresence } from 'motion/react';
+import { useRealtimeState } from '../hooks/useRealtimeState';
+import { realtimeAudio } from '../lib/realtimeAudio';
+import { triggerHaptic } from '../lib/haptics';
 import {
   Utensils,
   Footprints,
@@ -56,7 +62,7 @@ interface HomeViewProps {
 export function HomeView({
   pet,
   tasks,
-  streakDays = 5,
+  streakDays = 0,
   lastCheckInDate,
   onDailyCheckIn,
   onNavigate,
@@ -77,7 +83,7 @@ export function HomeView({
     userProfile,
     setIsAddPetOpen,
     restartTutorial,
-    addXp,
+    claimWelcomeBonus,
   } = useApp();
   const [completedAnimationId, setCompletedAnimationId] = useState<string | null>(null);
 
@@ -86,8 +92,8 @@ export function HomeView({
   const [editingActivity, setEditingActivity] = useState<PetActivityRecord | null>(null);
   const [deletingActivity, setDeletingActivity] = useState<PetActivityRecord | null>(null);
   const [isPhotoUploadOpen, setIsPhotoUploadOpen] = useState(false);
-  const [hasClaimedWelcome, setHasClaimedWelcome] = useState<boolean>(
-    () => safeStorage.getItem('pawdicure_welcome_claimed') === 'true'
+  const hasClaimedWelcome = Boolean(
+    userProfile?.welcomeBonusClaimed || householdData.welcomeBonusClaimed
   );
 
   const userDisplayName =
@@ -95,7 +101,7 @@ export function HomeView({
     userProfile?.displayName?.split(' ')[0] ||
     userProfile?.name?.split(' ')[0] ||
     householdData.userProfile?.name?.split(' ')[0] ||
-    'THARUN';
+    'Pet Parent';
 
   // Check-in status
   const todayDateKey = getUserLocalDate();
@@ -103,6 +109,16 @@ export function HomeView({
 
   // Multi-pet list
   const petList: Pet[] = Object.values(householdData.pets || {}) as Pet[];
+
+  // Real-time reminder & medication monitor
+  useRealtimeState({
+    activePet: pet,
+    tasks,
+    medications: householdData.medications || [],
+    onDueReminder: (title, type) => {
+      showToast(title, type === 'medication' ? 'warning' : 'info');
+    },
+  });
 
   // 2. Today's Care Routine metrics
   const petTasks = tasks.filter((t) => !t.petId || t.petId === pet.id);
@@ -125,15 +141,18 @@ export function HomeView({
     todayActivities.length
   );
 
-  // Dynamic Care Score
-  const dynamicCareScore = Math.min(
-    100,
-    Math.round(
-      (pet.nutritionPercent ?? 50) * 0.4 +
-        (pet.hydrationPercent ?? 77) * 0.3 +
-        30
-    )
-  );
+  // Dynamic Care Score (0 until meals, hydration, or activity are logged)
+  const dynamicCareScore =
+    pet.careScore !== undefined
+      ? Math.min(100, Math.max(0, Math.round(pet.careScore)))
+      : Math.min(
+          100,
+          Math.round(
+            (pet.nutritionPercent ?? 0) * 0.4 +
+              (pet.hydrationPercent ?? 0) * 0.3 +
+              Math.min(100, Math.round(((pet.stepsToday ?? 0) / Math.max(1, pet.stepsGoal || 10000)) * 100)) * 0.3
+          )
+        );
 
   // 3. Priority / Needs Attention Items (from real data)
   const pendingMeds = (householdData.medications || []).filter(
@@ -211,20 +230,18 @@ export function HomeView({
       <div className="flex flex-col items-center justify-center min-h-[500px] w-full text-center p-6 space-y-6 animate-in fade-in zoom-in duration-500">
         <div className="relative">
           <div className="w-32 h-32 rounded-full bg-[var(--primary)]/10 flex items-center justify-center border-2 border-dashed border-[var(--primary)]/30">
-            <Plus className="w-12 h-12 text-[var(--primary)] animate-pulse" />
+            <Plus className="w-12 h-12 text-[var(--primary)]" />
           </div>
-          <motion.div 
-            animate={{ y: [0, -10, 0] }}
-            transition={{ duration: 3, repeat: Infinity }}
-            className="absolute -top-4 -right-4 bg-white p-2 rounded-2xl shadow-lg border border-[var(--card-border)]"
-          >
+          <div className="absolute -top-3 -right-3 bg-[var(--card-bg)] p-2.5 rounded-2xl shadow-lg border border-[var(--card-border)]">
             <Sparkles className="w-6 h-6 text-amber-500" />
-          </motion.div>
+          </div>
         </div>
 
-        <div className="space-y-2 max-w-sm">
-          <h2 className="font-heading font-black text-2xl text-[var(--text)]">Ready for a Companion?</h2>
-          <p className="text-[var(--text-muted)] text-sm leading-relaxed">
+        <div className="space-y-2.5 max-w-md">
+          <h2 className="font-display font-bold text-[length:var(--text-3xl)] text-[var(--text)] tracking-[-0.01em]">
+            Ready for a Companion?
+          </h2>
+          <p className="font-sans text-[var(--text-muted)] text-[length:var(--text-base)] leading-[1.6]">
             Every journey starts with a paw print. Add your first pet to unlock health tracking, routines, and bonding milestones.
           </p>
         </div>
@@ -232,7 +249,7 @@ export function HomeView({
         <button
           type="button"
           onClick={() => setIsAddPetOpen(true)}
-          className="flex items-center gap-2 px-8 py-4 rounded-3xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white font-black shadow-[0_12px_24px_rgba(var(--primary-rgb),0.3)] transition transform hover:-translate-y-1 active:scale-95"
+          className="flex items-center gap-2.5 px-8 py-4 min-h-[52px] rounded-3xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white font-heading text-[length:var(--text-base)] font-semibold shadow-[0_12px_24px_rgba(var(--primary-rgb),0.3)] transition transform hover:-translate-y-1 active:scale-95 cursor-pointer"
         >
           <PawPrint className="w-5 h-5" fill="currentColor" />
           <span>Add Your First Pet</span>
@@ -255,13 +272,49 @@ export function HomeView({
       {/* ================================================== */}
       <div className="flex flex-col gap-4 px-1 pt-1">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="space-y-1">
-            <h1 className="font-heading font-black text-2xl sm:text-3xl text-[var(--text)] tracking-tight flex items-center gap-2">
+          <div className="space-y-2">
+            <h1 className="font-display font-bold text-[length:var(--text-3xl)] sm:text-[length:var(--text-4xl)] text-[var(--text)] tracking-[-0.01em] leading-[1.18] flex flex-wrap items-center gap-x-2.5 gap-y-1">
               <span>{timeGreeting.headline}</span>
+              <span className="relative inline-flex items-center gap-1.5 text-[var(--primary)]">
+                <span>with {pet.name}</span>
+                <PawPrint className="w-6 h-6 sm:w-7 sm:h-7 text-[var(--primary)] shrink-0" />
+                <svg
+                  viewBox="0 0 120 12"
+                  preserveAspectRatio="none"
+                  aria-hidden="true"
+                  className="absolute -bottom-1 left-0 w-full h-2.5 text-[var(--primary)]/55 pointer-events-none"
+                >
+                  <path
+                    d="M2 7 Q 18 2, 34 7 T 66 7 T 98 7 T 118 6"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.8"
+                    strokeLinecap="round"
+                  />
+                </svg>
+              </span>
             </h1>
-            <p className="text-sm font-medium text-[var(--text-muted)]">
+            <p className="font-sans text-[length:var(--text-base)] font-normal text-[var(--text-muted)] leading-[1.6] max-w-2xl">
               {timeGreeting.subtitle}
             </p>
+            <div className="flex flex-wrap items-center gap-2 pt-0.5">
+              <span className="pet-badge inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[var(--primary)]/15 text-[var(--primary)] border border-[var(--primary)]/30 font-heading font-bold text-xs">
+                <PawPrint className="w-3.5 h-3.5" />
+                <span>{pet.breed || (pet.species === 'Cat' ? 'Domestic Shorthair' : 'Indian Indie')}</span>
+              </span>
+              <span className="pet-badge inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[var(--primary)]/12 text-[var(--text)] border border-[var(--primary)]/25">
+                <PawPrint className="w-3.5 h-3.5 text-[var(--primary)]" />
+                <span>{pet.species?.toLowerCase().includes('cat') ? 'Kitty Friendly' : 'Puppy Friendly'}</span>
+              </span>
+              <span className="pet-badge inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-emerald-500/12 text-[var(--text)] border border-emerald-500/25">
+                <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                <span>Vet Approved</span>
+              </span>
+              <span className="pet-badge inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/14 text-[var(--text)] border border-amber-500/30">
+                <Sparkles className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+                <span>{pet.mood || 'Playful & Happy 🐾'}</span>
+              </span>
+            </div>
           </div>
 
           {/* Quick Actions: Streak Check-In & Log Activity */}
@@ -272,20 +325,26 @@ export function HomeView({
                 setEditingActivity(null);
                 setIsLogModalOpen(true);
               }}
-              className="flex items-center gap-1.5 px-3.5 py-2 rounded-2xl text-xs font-black bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white transition shadow-sm cursor-pointer active:scale-95"
+              className="flex items-center gap-1.5 px-4 py-2.5 min-h-[44px] rounded-2xl font-heading text-[length:var(--text-sm)] font-semibold bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white transition shadow-sm cursor-pointer active:scale-95"
             >
-              <Plus className="w-3.5 h-3.5" />
+              <Plus className="w-4 h-4" />
               <span>Log Activity</span>
             </button>
 
             <button
               type="button"
-              onClick={onDailyCheckIn}
+              onClick={() => {
+                if (onDailyCheckIn) {
+                  triggerHaptic('heavy');
+                  realtimeAudio.playAchievementChime();
+                  onDailyCheckIn();
+                }
+              }}
               disabled={isCheckedInToday}
-              className={`flex items-center gap-2 px-3.5 py-2 rounded-2xl text-xs font-bold transition shadow-2xs ${
+              className={`flex items-center gap-2 px-4 py-2.5 min-h-[44px] rounded-2xl font-heading text-[length:var(--text-sm)] font-semibold tabular-nums transition shadow-2xs ${
                 isCheckedInToday
-                  ? 'bg-emerald-500/10 text-emerald-600 border border-emerald-500/25 cursor-default'
-                  : 'bg-[var(--primary)]/10 hover:bg-[var(--primary)]/20 border border-[var(--primary)]/30 text-[var(--primary)] cursor-pointer active:scale-95'
+                  ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-400 border border-emerald-500/25 cursor-default'
+                  : 'bg-[var(--primary)]/12 hover:bg-[var(--primary)]/20 border border-[var(--primary)]/30 text-[var(--primary)] cursor-pointer active:scale-95'
               }`}
               title={isCheckedInToday ? 'Checked in for today' : 'Tap to claim daily check-in'}
             >
@@ -293,7 +352,7 @@ export function HomeView({
                 className={`w-4 h-4 ${
                   isCheckedInToday
                     ? 'text-emerald-500'
-                    : 'text-amber-500 animate-pulse'
+                    : 'text-amber-500'
                 }`}
               />
               <span>
@@ -305,47 +364,70 @@ export function HomeView({
           </div>
         </div>
 
-        {/* Multi-Pet Switcher (only surfaces when user has multiple pets) */}
-        {petList.length > 1 && (
-          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar py-1">
-            <span className="text-[11px] font-bold text-[var(--text-muted)] uppercase tracking-wider mr-1 shrink-0">
-              Pets:
-            </span>
-            {petList.map((p, idx) => {
-              const isSelected = p.id === pet.id;
-              return (
-                <button
-                  key={`pet-tab-${p.id || idx}`}
-                  type="button"
-                  onClick={() => setActivePetId(p.id)}
-                  className={`flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-bold transition cursor-pointer shrink-0 ${
+        {/* Multi-Pet & Animal Switcher */}
+        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar py-1.5 px-0.5">
+          <div className="flex items-center gap-1.5 font-heading text-[length:var(--text-sm)] font-semibold text-[var(--text-muted)] shrink-0 mr-0.5">
+            <PawPrint className="w-4 h-4 text-[var(--primary)]" />
+            <span>Switch Pet:</span>
+          </div>
+          {petList.map((p, idx) => {
+            const isSelected = p.id === pet.id;
+            const speciesEmoji =
+              p.species?.toLowerCase().includes('cat') ? '🐱' :
+              p.species?.toLowerCase().includes('dog') ? '🐶' :
+              p.species?.toLowerCase().includes('rabbit') || p.species?.toLowerCase().includes('bunny') ? '🐰' :
+              p.species?.toLowerCase().includes('bird') || p.species?.toLowerCase().includes('parrot') ? '🦜' :
+              p.species?.toLowerCase().includes('hamster') ? '🐹' : '🐾';
+
+            return (
+              <button
+                key={`pet-tab-${p.id || idx}`}
+                type="button"
+                onClick={() => {
+                  if (!isSelected) {
+                    setActivePetId(p.id);
+                    showToast(`Switched active companion to ${p.name}! 🐾`, 'info', speciesEmoji);
+                  }
+                }}
+                className={`flex items-center gap-2 px-4 py-2 min-h-[44px] rounded-full font-heading text-[length:var(--text-sm)] font-semibold transition-all cursor-pointer shrink-0 shadow-2xs ${
+                  isSelected
+                    ? 'bg-[var(--primary)] text-white shadow-md ring-2 ring-[var(--primary)]/30'
+                    : 'bg-[var(--card-bg)] text-[var(--text)] border border-[var(--card-border)] hover:border-[var(--primary)]/50 hover:bg-[var(--primary)]/5'
+                }`}
+                title={isSelected ? `Current active pet: ${p.name}` : `Switch to ${p.name} (${p.species || 'Pet'})`}
+              >
+                <span className="text-base leading-none">
+                  {speciesEmoji}
+                </span>
+                <span className="font-heading font-semibold">{p.name}</span>
+                <span
+                  className={`font-sans text-[length:var(--text-xs)] font-normal ${
                     isSelected
-                      ? 'bg-[var(--primary)] text-white shadow-sm ring-2 ring-[var(--primary)]/30'
-                      : 'bg-[var(--card-bg)] text-[var(--text-muted)] border border-[var(--card-border)] hover:border-[var(--primary)]/40 hover:text-[var(--text)]'
+                      ? 'text-white/90'
+                      : 'text-[var(--text-muted)]'
                   }`}
                 >
-                  <span className="text-sm">
-                    {p.species === 'Cat' ? '🐱' : p.species === 'Dog' ? '🐶' : '🐾'}
-                  </span>
-                  <span>{p.name}</span>
-                  {isSelected && (
-                    <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
-                  )}
-                </button>
-              );
-            })}
-            <button
-              type="button"
-              onClick={() => onNavigate('settings')}
-              className="flex items-center gap-1 px-2.5 py-1.5 rounded-full text-xs font-semibold bg-[var(--card-bg)] border border-dashed border-[var(--card-border)] text-[var(--text-muted)] hover:text-[var(--primary)] hover:border-[var(--primary)] transition shrink-0"
-              title="Add or manage pets"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>Add</span>
-            </button>
-          </div>
-        )}
+                  · {p.species || 'Pet'}
+                </span>
+              </button>
+            );
+          })}
+
+          {/* Quick Add Another Pet Button */}
+          <button
+            type="button"
+            onClick={() => setIsAddPetOpen(true)}
+            className="flex items-center gap-1.5 px-3.5 py-2 min-h-[44px] rounded-full font-heading text-[length:var(--text-sm)] font-semibold bg-[var(--primary)]/10 hover:bg-[var(--primary)]/20 border border-dashed border-[var(--primary)]/40 text-[var(--primary)] transition shrink-0 cursor-pointer active:scale-95 shadow-2xs"
+            title="Add another pet animal companion"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Add Pet</span>
+          </button>
+        </div>
       </div>
+
+      {/* Real-time Atmospheric Weather & Clock Synchronizer */}
+      <AtmosphereWeatherBar />
 
       {/* ================================================== */}
       {/* NEW PET PARENT SETUP CHECKLIST WIDGET               */}
@@ -358,18 +440,18 @@ export function HomeView({
         const totalSteps = 4;
 
         return (
-          <div className="rounded-3xl bg-[var(--card-bg)] border border-[var(--card-border)] p-5 shadow-sm space-y-4 relative overflow-hidden">
-            <div className="flex items-center justify-between flex-wrap gap-2">
+          <div className="surface-textured rounded-3xl bg-[var(--card-bg)]/95 backdrop-blur-md border border-[var(--card-border)] p-5 shadow-sm space-y-4 relative overflow-hidden">
+            <div className="flex items-center justify-between flex-wrap gap-3">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-2xl bg-[var(--primary)]/10 text-[var(--primary)] flex items-center justify-center font-bold shrink-0">
+                <div className="w-11 h-11 rounded-2xl bg-[var(--primary)]/12 text-[var(--primary)] flex items-center justify-center font-bold shrink-0">
                   <Sparkles className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="font-heading font-black text-sm sm:text-base text-[var(--text)]">
+                  <h3 className="font-display font-bold text-[length:var(--text-lg)] text-[var(--text)] tracking-[-0.01em]">
                     Pet Parent Setup Guide
                   </h3>
-                  <p className="text-xs text-[var(--text-muted)]">
-                    Complete setup steps to unlock rewards & care score badges
+                  <p className="font-sans text-[length:var(--text-sm)] sm:text-[length:var(--text-base)] text-[var(--text-muted)] leading-[1.6]">
+                    Complete setup steps to unlock rewards &amp; care score badges
                   </p>
                 </div>
               </div>
@@ -377,20 +459,20 @@ export function HomeView({
               <button
                 type="button"
                 onClick={restartTutorial}
-                className="px-3.5 py-2 rounded-2xl bg-[var(--primary)] text-white text-xs font-bold hover:bg-[var(--primary-hover)] transition flex items-center gap-1.5 cursor-pointer shadow-xs active:scale-95"
+                className="px-4 py-2 min-h-[44px] rounded-2xl bg-[var(--primary)] text-white font-heading text-[length:var(--text-sm)] font-semibold hover:bg-[var(--primary-hover)] transition flex items-center gap-1.5 cursor-pointer shadow-xs active:scale-95"
               >
                 <Compass className="w-4 h-4" />
-                <span>Start Interactive Tour 🚀</span>
+                <span>Start Interactive Tour</span>
               </button>
             </div>
 
             {/* Progress bar */}
             <div className="space-y-1.5">
-              <div className="flex justify-between text-xs font-bold text-[var(--text-muted)]">
+              <div className="flex justify-between font-sans text-[length:var(--text-xs)] sm:text-[length:var(--text-sm)] font-semibold text-[var(--text-muted)]">
                 <span>Setup Progress</span>
-                <span className="text-[var(--primary)]">{completedCount} / {totalSteps} Completed</span>
+                <span className="font-sans tabular-nums text-[var(--primary)]">{completedCount} / {totalSteps} Completed</span>
               </div>
-              <div className="w-full h-2 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+              <div className="w-full h-2.5 rounded-full bg-[var(--card-border)]/40 overflow-hidden">
                 <div
                   className="h-full bg-[var(--primary)] rounded-full transition-all duration-500"
                   style={{ width: `${(completedCount / totalSteps) * 100}%` }}
@@ -401,92 +483,91 @@ export function HomeView({
             {/* Checklist items */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
               {/* Step 1: Upload Photo */}
-              <div className="p-3 rounded-2xl bg-[var(--background)] border border-[var(--card-border)] flex items-center justify-between">
-                <div className="flex items-center gap-2.5">
-                  <div className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${hasPhoto ? 'bg-emerald-500 text-white' : 'bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300'}`}>
-                    {hasPhoto ? <Check className="w-3.5 h-3.5 stroke-[3]" /> : '1'}
+              <div className="p-3.5 rounded-2xl bg-[var(--background-alt)] border border-[var(--card-border)] flex items-center justify-between gap-2 min-h-[54px]">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className={`w-7 h-7 rounded-full flex items-center justify-center font-heading text-xs font-semibold tabular-nums shrink-0 ${hasPhoto ? 'bg-emerald-500 text-white' : 'bg-[var(--card-border)]/60 text-[var(--text)]'}`}>
+                    {hasPhoto ? <Check className="w-4 h-4 stroke-[3]" /> : '1'}
                   </div>
-                  <span className="text-xs font-bold text-[var(--text)]">Add Pet Profile Image</span>
+                  <span className="font-sans text-[length:var(--text-sm)] font-semibold text-[var(--text)] truncate">Add Pet Profile Image</span>
                 </div>
                 {!hasPhoto ? (
                   <button
                     type="button"
                     onClick={() => setIsPhotoUploadOpen(true)}
-                    className="text-[11px] font-extrabold text-[var(--primary)] hover:underline cursor-pointer"
+                    className="font-heading text-xs font-semibold text-[var(--primary)] hover:underline cursor-pointer shrink-0 py-1 px-1.5"
                   >
                     + Add Image
                   </button>
                 ) : (
-                  <span className="text-[10px] font-bold text-emerald-600">Done</span>
+                  <span className="pet-badge text-emerald-700 dark:text-emerald-400 shrink-0">Done</span>
                 )}
               </div>
 
               {/* Step 2: Log Activity */}
-              <div className="p-3 rounded-2xl bg-[var(--background)] border border-[var(--card-border)] flex items-center justify-between">
-                <div className="flex items-center gap-2.5">
-                  <div className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${hasActivity ? 'bg-emerald-500 text-white' : 'bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300'}`}>
-                    {hasActivity ? <Check className="w-3.5 h-3.5 stroke-[3]" /> : '2'}
+              <div className="p-3.5 rounded-2xl bg-[var(--background-alt)] border border-[var(--card-border)] flex items-center justify-between gap-2 min-h-[54px]">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className={`w-7 h-7 rounded-full flex items-center justify-center font-heading text-xs font-semibold tabular-nums shrink-0 ${hasActivity ? 'bg-emerald-500 text-white' : 'bg-[var(--card-border)]/60 text-[var(--text)]'}`}>
+                    {hasActivity ? <Check className="w-4 h-4 stroke-[3]" /> : '2'}
                   </div>
-                  <span className="text-xs font-bold text-[var(--text)]">Log First Meal or Walk</span>
+                  <span className="font-sans text-[length:var(--text-sm)] font-semibold text-[var(--text)] truncate">Log First Meal or Walk</span>
                 </div>
                 {!hasActivity ? (
                   <button
                     type="button"
                     onClick={() => setIsLogModalOpen(true)}
-                    className="text-[11px] font-extrabold text-[var(--primary)] hover:underline cursor-pointer"
+                    className="font-heading text-xs font-semibold text-[var(--primary)] hover:underline cursor-pointer shrink-0 py-1 px-1.5"
                   >
                     + Log
                   </button>
                 ) : (
-                  <span className="text-[10px] font-bold text-emerald-600">Done</span>
+                  <span className="pet-badge text-emerald-700 dark:text-emerald-400 shrink-0">Done</span>
                 )}
               </div>
 
               {/* Step 3: Set Routine */}
-              <div className="p-3 rounded-2xl bg-[var(--background)] border border-[var(--card-border)] flex items-center justify-between">
-                <div className="flex items-center gap-2.5">
-                  <div className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${hasRoutine ? 'bg-emerald-500 text-white' : 'bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300'}`}>
-                    {hasRoutine ? <Check className="w-3.5 h-3.5 stroke-[3]" /> : '3'}
+              <div className="p-3.5 rounded-2xl bg-[var(--background-alt)] border border-[var(--card-border)] flex items-center justify-between gap-2 min-h-[54px]">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className={`w-7 h-7 rounded-full flex items-center justify-center font-heading text-xs font-semibold tabular-nums shrink-0 ${hasRoutine ? 'bg-emerald-500 text-white' : 'bg-[var(--card-border)]/60 text-[var(--text)]'}`}>
+                    {hasRoutine ? <Check className="w-4 h-4 stroke-[3]" /> : '3'}
                   </div>
-                  <span className="text-xs font-bold text-[var(--text)]">Set Daily Care Routine</span>
+                  <span className="font-sans text-[length:var(--text-sm)] font-semibold text-[var(--text)] truncate">Set Daily Care Routine</span>
                 </div>
                 {!hasRoutine ? (
                   <button
                     type="button"
                     onClick={() => onNavigate('routines')}
-                    className="text-[11px] font-extrabold text-[var(--primary)] hover:underline cursor-pointer"
+                    className="font-heading text-xs font-semibold text-[var(--primary)] hover:underline cursor-pointer shrink-0 py-1 px-1.5"
                   >
                     + Setup
                   </button>
                 ) : (
-                  <span className="text-[10px] font-bold text-emerald-600">Done</span>
+                  <span className="pet-badge text-emerald-700 dark:text-emerald-400 shrink-0">Done</span>
                 )}
               </div>
 
               {/* Step 4: Claim Welcome Bonus */}
-              <div className="p-3 rounded-2xl bg-[var(--background)] border border-[var(--card-border)] flex items-center justify-between">
-                <div className="flex items-center gap-2.5">
-                  <div className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${hasClaimedWelcome ? 'bg-emerald-500 text-white' : 'bg-amber-500 text-white animate-pulse'}`}>
-                    {hasClaimedWelcome ? <Check className="w-3.5 h-3.5 stroke-[3]" /> : '🎁'}
+              <div className="p-3.5 rounded-2xl bg-[var(--background-alt)] border border-[var(--card-border)] flex items-center justify-between gap-2 min-h-[54px]">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className={`w-7 h-7 rounded-full flex items-center justify-center font-heading text-xs font-semibold shrink-0 ${hasClaimedWelcome ? 'bg-emerald-500 text-white' : 'bg-amber-500 text-white'}`}>
+                    {hasClaimedWelcome ? <Check className="w-4 h-4 stroke-[3]" /> : '🎁'}
                   </div>
-                  <span className="text-xs font-bold text-[var(--text)]">Claim Welcome Bonus</span>
+                  <span className="font-sans text-[length:var(--text-sm)] font-semibold text-[var(--text)] truncate">Claim Welcome Bonus</span>
                 </div>
                 {!hasClaimedWelcome ? (
                   <button
                     type="button"
-                    onClick={() => {
-                      addXp(100);
-                      triggerConfetti();
-                      safeStorage.setItem('pawdicure_welcome_claimed', 'true');
-                      setHasClaimedWelcome(true);
-                      showToast('Claimed +100 PawPoints Welcome Bonus! 🪙', 'success', '✨');
+                    onClick={async () => {
+                      const claimed = await claimWelcomeBonus();
+                      if (claimed) {
+                        triggerConfetti();
+                      }
                     }}
-                    className="px-2.5 py-1 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-[11px] font-extrabold shadow-2xs transition active:scale-95 cursor-pointer"
+                    className="px-3 py-1.5 min-h-[36px] rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-heading text-xs font-semibold tabular-nums shadow-2xs transition active:scale-95 cursor-pointer shrink-0"
                   >
-                    Claim 100 XP
+                    Claim +100 Pts
                   </button>
                 ) : (
-                  <span className="text-[10px] font-bold text-emerald-600">Claimed!</span>
+                  <span className="pet-badge text-emerald-700 dark:text-emerald-400 shrink-0">Claimed!</span>
                 )}
               </div>
             </div>
@@ -509,20 +590,146 @@ export function HomeView({
             <div className="flex justify-between items-baseline px-1">
               <h2
                 id="featured-pet-heading"
-                className="text-xs font-black text-[var(--text-muted)] uppercase tracking-widest"
+                className="font-display font-bold text-[length:var(--text-lg)] text-[var(--text)] tracking-[-0.01em] flex items-center gap-2"
               >
-                Featured Companion
+                <PawPrint className="w-4 h-4 text-[var(--primary)]" />
+                <span>Featured Companion</span>
               </h2>
               <button
                 type="button"
                 onClick={() => onNavigate(`/pet/${pet.id}`)}
-                className="text-xs font-bold text-[var(--primary)] hover:underline flex items-center gap-1"
+                className="font-heading text-[length:var(--text-sm)] font-semibold text-[var(--primary)] hover:underline flex items-center gap-1 py-1 cursor-pointer"
               >
                 <span>View Pet Profile</span>
-                <ChevronRight className="w-3.5 h-3.5" />
+                <ChevronRight className="w-4 h-4" />
               </button>
             </div>
             <PetCard pet={pet} />
+          </section>
+
+          {/* 2.5 AI CARE INSIGHTS & HEALTH ALERTS (Google Search Grounded) */}
+          <section aria-labelledby="ai-care-insights-heading">
+            <AICareInsightsSection pet={pet} onNavigate={onNavigate} />
+          </section>
+
+          {/* 2.6 PET INFORMATION & CLINICAL NUTRITION HUB */}
+          <section aria-labelledby="pet-knowledge-heading" className="surface-textured bg-[var(--card-bg)]/95 backdrop-blur-md rounded-3xl p-4 sm:p-5 border border-[var(--card-border)] shadow-xs space-y-3.5">
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex items-start gap-2.5">
+                <span className="text-xl leading-none mt-0.5">🐾</span>
+                <div>
+                  <h3 id="pet-knowledge-heading" className="font-display font-bold text-[length:var(--text-lg)] text-[var(--text)] tracking-[-0.01em]">
+                    Pet Information &amp; Nutritional Formulas
+                  </h3>
+                  <p className="font-sans text-[length:var(--text-sm)] sm:text-[length:var(--text-base)] text-[var(--text-muted)] font-normal mt-0.5 leading-[1.6]">
+                    Clinical energy requirements, food safety toxicology, and symptom guides
+                  </p>
+                </div>
+              </div>
+              <span className="pet-badge px-2.5 py-1 rounded-full bg-[var(--primary)]/10 text-[var(--primary)] border border-[var(--primary)]/20 shrink-0">
+                Vet Approved
+              </span>
+            </div>
+
+            {/* Buddy AI Assistant Banner */}
+            <div className="p-3.5 sm:p-4 rounded-2xl bg-[var(--background-alt)] border border-[var(--card-border)] flex items-center justify-between gap-3 shadow-xs">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-10 h-10 rounded-xl bg-[var(--primary)] text-white flex items-center justify-center shrink-0">
+                  <PawPrint className="w-5 h-5" fill="currentColor" />
+                </div>
+                <div className="min-w-0">
+                  <div className="font-heading text-[length:var(--text-base)] font-semibold text-[var(--text)]">
+                    Buddy AI Assistant
+                  </div>
+                  <p className="font-sans text-[length:var(--text-sm)] text-[var(--text-muted)] leading-[1.6]">
+                    Hi! I&apos;m Buddy, here to help with daily care, nutrition, and veterinary answers.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  window.dispatchEvent(new CustomEvent('open-buddy-assistant'));
+                }}
+                className="px-3.5 py-2 min-h-[44px] rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white font-heading text-[length:var(--text-sm)] font-semibold transition cursor-pointer shrink-0 flex items-center gap-1.5 active:scale-95"
+              >
+                <PawPrint className="w-3.5 h-3.5" fill="currentColor" />
+                <span>Ask Buddy</span>
+              </button>
+            </div>
+
+            {/* Quick Formula Banner for Active Pet */}
+            <div className="p-3.5 rounded-2xl bg-[var(--primary)]/8 border border-[var(--primary)]/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="space-y-0.5">
+                <div className="font-heading text-[length:var(--text-sm)] sm:text-[length:var(--text-base)] font-semibold text-[var(--text)] tabular-nums">
+                  ⚖️ {pet.name}&apos;s Kleiber Basal Metabolic Need ({pet.weight} kg)
+                </div>
+                <p className="font-sans tabular-nums text-[length:var(--text-sm)] text-[var(--text-muted)] leading-[1.6]">
+                  RER = 70 × ({pet.weight} kg)^0.75 = ~{Math.round(70 * Math.pow(Math.max(1, pet.weight || 20), 0.75))} kcal/day · Target: ~{Math.round(70 * Math.pow(Math.max(1, pet.weight || 20), 0.75) * 1.6)} kcal
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => onNavigate('/feed')}
+                className="self-start sm:self-auto px-3.5 py-2 min-h-[42px] rounded-xl bg-[var(--primary)] text-white font-heading text-[length:var(--text-sm)] font-semibold hover:bg-[var(--primary-hover)] transition flex items-center gap-1 shrink-0 cursor-pointer shadow-2xs"
+              >
+                <span>Calculate Diet</span>
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Quick Topic Buttons */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+              <button
+                type="button"
+                onClick={() => {
+                  window.dispatchEvent(new CustomEvent('pawdicure-open-pet-query', { detail: { query: 'toxic foods' } }));
+                }}
+                className="p-3 min-h-[64px] rounded-2xl bg-rose-500/10 hover:bg-rose-500/15 border border-rose-500/20 text-left transition cursor-pointer"
+              >
+                <div className="font-heading font-semibold text-[length:var(--text-sm)] text-rose-800 dark:text-rose-300 flex items-center gap-1">
+                  <span>🛑 Toxic Foods</span>
+                </div>
+                <p className="font-sans text-[length:var(--text-xs)] text-[var(--text-muted)] mt-0.5 leading-[1.5]">Check chocolate, grapes...</p>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  window.dispatchEvent(new CustomEvent('pawdicure-open-pet-query', { detail: { query: 'safe treat' } }));
+                }}
+                className="p-3 min-h-[64px] rounded-2xl bg-emerald-500/10 hover:bg-emerald-500/15 border border-emerald-500/20 text-left transition cursor-pointer"
+              >
+                <div className="font-heading font-semibold text-[length:var(--text-sm)] text-emerald-800 dark:text-emerald-300 flex items-center gap-1">
+                  <span>🥕 Safe Foods</span>
+                </div>
+                <p className="font-sans text-[length:var(--text-xs)] text-[var(--text-muted)] mt-0.5 leading-[1.5]">Pumpkin, blueberries...</p>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  window.dispatchEvent(new CustomEvent('pawdicure-open-pet-query', { detail: { query: 'symptoms vomiting' } }));
+                }}
+                className="p-3 min-h-[64px] rounded-2xl bg-sky-500/10 hover:bg-sky-500/15 border border-sky-500/20 text-left transition cursor-pointer"
+              >
+                <div className="font-heading font-semibold text-[length:var(--text-sm)] text-sky-800 dark:text-sky-300 flex items-center gap-1">
+                  <span>🩺 Symptom Triage</span>
+                </div>
+                <p className="font-sans text-[length:var(--text-xs)] text-[var(--text-muted)] mt-0.5 leading-[1.5]">Red flags &amp; clinical steps</p>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => onNavigate(`/pet/${pet.id}`)}
+                className="p-3 min-h-[64px] rounded-2xl bg-[var(--background-alt)] hover:bg-[var(--primary)]/10 border border-[var(--card-border)] text-left transition cursor-pointer"
+              >
+                <div className="font-heading font-semibold text-[length:var(--text-sm)] text-[var(--text)] flex items-center gap-1">
+                  <span>🐾 Pet Dossier</span>
+                </div>
+                <p className="font-sans text-[length:var(--text-xs)] text-[var(--text-muted)] mt-0.5 leading-[1.5]">Microchip, weight, age</p>
+              </button>
+            </div>
           </section>
 
           {/* 3. TODAY'S CUSTOM CARE ROUTINE */}
@@ -533,9 +740,10 @@ export function HomeView({
             <div className="flex justify-between items-baseline px-1">
               <h2
                 id="activity-timeline-heading"
-                className="text-xs font-black text-[var(--text-muted)] uppercase tracking-widest"
+                className="font-display font-bold text-[length:var(--text-lg)] text-[var(--text)] tracking-[-0.01em] flex items-center gap-2"
               >
-                Daily Activity Timeline
+                <Footprints className="w-4 h-4 text-[var(--primary)]" />
+                <span>Daily Activity Timeline</span>
               </h2>
               <button
                 type="button"
@@ -543,9 +751,9 @@ export function HomeView({
                   setEditingActivity(null);
                   setIsLogModalOpen(true);
                 }}
-                className="text-xs font-bold text-[var(--primary)] hover:underline flex items-center gap-1 cursor-pointer"
+                className="font-heading text-[length:var(--text-sm)] font-semibold text-[var(--primary)] hover:underline flex items-center gap-1 py-1 cursor-pointer"
               >
-                <Plus className="w-3.5 h-3.5" />
+                <Plus className="w-4 h-4" />
                 <span>Log Activity</span>
               </button>
             </div>
@@ -574,9 +782,10 @@ export function HomeView({
           <section aria-labelledby="quick-actions-heading" className="space-y-3">
             <h2
               id="quick-actions-heading"
-              className="text-xs font-black text-[var(--text-muted)] uppercase tracking-widest px-1"
+              className="font-display font-bold text-[length:var(--text-lg)] text-[var(--text)] tracking-[-0.01em] px-1 flex items-center gap-2"
             >
-              Quick Actions
+              <Sparkles className="w-4 h-4 text-[var(--primary)]" />
+              <span>Quick Actions</span>
             </h2>
             <div className="grid grid-cols-3 sm:grid-cols-6 gap-2.5">
               {[
@@ -585,7 +794,7 @@ export function HomeView({
                   label: 'Feed',
                   icon: Utensils,
                   color: 'text-amber-500',
-                  bg: 'bg-amber-500/10 hover:bg-amber-500/15',
+                  bg: 'bg-amber-500/12 hover:bg-amber-500/18',
                   action: () => onNavigate('feed'),
                 },
                 {
@@ -593,7 +802,7 @@ export function HomeView({
                   label: 'Activity',
                   icon: Footprints,
                   color: 'text-emerald-500',
-                  bg: 'bg-emerald-500/10 hover:bg-emerald-500/15',
+                  bg: 'bg-emerald-500/12 hover:bg-emerald-500/18',
                   action: () => {
                     setEditingActivity(null);
                     setIsLogModalOpen(true);
@@ -604,7 +813,7 @@ export function HomeView({
                   label: 'Health',
                   icon: Stethoscope,
                   color: 'text-teal-500',
-                  bg: 'bg-teal-500/10 hover:bg-teal-500/15',
+                  bg: 'bg-teal-500/12 hover:bg-teal-500/18',
                   action: () => onNavigate('health'),
                 },
                 {
@@ -612,7 +821,7 @@ export function HomeView({
                   label: 'Memory',
                   icon: Camera,
                   color: 'text-pink-500',
-                  bg: 'bg-pink-500/10 hover:bg-pink-500/15',
+                  bg: 'bg-pink-500/12 hover:bg-pink-500/18',
                   action: () => onNavigate('bond'),
                 },
                 {
@@ -620,7 +829,7 @@ export function HomeView({
                   label: 'Remind',
                   icon: Calendar,
                   color: 'text-indigo-500',
-                  bg: 'bg-indigo-500/10 hover:bg-indigo-500/15',
+                  bg: 'bg-indigo-500/12 hover:bg-indigo-500/18',
                   action: () => onNavigate('reminders'),
                 },
                 {
@@ -628,7 +837,7 @@ export function HomeView({
                   label: 'Clinics',
                   icon: Heart,
                   color: 'text-rose-500',
-                  bg: 'bg-rose-500/10 hover:bg-rose-500/15',
+                  bg: 'bg-rose-500/12 hover:bg-rose-500/18',
                   action: () => onNavigate('health/clinics'),
                 },
               ].map((act) => (
@@ -636,14 +845,14 @@ export function HomeView({
                   key={act.id}
                   type="button"
                   onClick={act.action}
-                  className={`p-3 sm:p-3.5 rounded-2xl border border-[var(--card-border)] bg-[var(--card-bg)] flex flex-col items-center justify-center gap-2 transition-all cursor-pointer active:scale-95 shadow-2xs hover:border-[var(--primary)]/30 group`}
+                  className="surface-textured p-3.5 sm:p-4 min-h-[88px] rounded-2xl border border-[var(--card-border)] bg-[var(--card-bg)] flex flex-col items-center justify-center gap-2 transition-all cursor-pointer active:scale-95 shadow-2xs hover:border-[var(--primary)]/40 group"
                 >
                   <div
-                    className={`w-10 h-10 rounded-xl ${act.bg} flex items-center justify-center transition-transform group-hover:scale-105`}
+                    className={`w-11 h-11 rounded-xl ${act.bg} flex items-center justify-center transition-transform group-hover:scale-105`}
                   >
                     <act.icon className={`w-5 h-5 ${act.color}`} />
                   </div>
-                  <span className="text-[11px] font-bold text-[var(--text)] truncate">
+                  <span className="font-heading text-[length:var(--text-sm)] font-semibold text-[var(--text)] truncate">
                     {act.label}
                   </span>
                 </button>
@@ -661,19 +870,19 @@ export function HomeView({
           {/* 5. PRIORITY / NEEDS ATTENTION (Dynamic State) */}
           <section aria-labelledby="priority-heading">
             {pendingMeds.length > 0 ? (
-              <div className="bg-amber-500/[0.08] border border-amber-500/25 rounded-3xl p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+              <div className="surface-textured bg-amber-500/[0.08] border border-amber-500/30 rounded-3xl p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                 <div className="flex items-start gap-3.5">
-                  <div className="p-2.5 bg-amber-500/15 text-amber-600 rounded-2xl shrink-0">
+                  <div className="p-2.5 bg-amber-500/15 text-amber-600 dark:text-amber-400 rounded-2xl shrink-0">
                     <Pill className="w-5 h-5" />
                   </div>
-                  <div className="space-y-0.5">
-                    <span className="text-[10px] font-black uppercase tracking-wider text-amber-700">
+                  <div className="space-y-1">
+                    <span className="pet-badge inline-flex items-center px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/30">
                       Needs Attention
                     </span>
-                    <h3 className="font-heading font-black text-sm text-[var(--text)]">
+                    <h3 className="font-display font-bold text-[length:var(--text-base)] text-[var(--text)] tracking-[-0.01em]">
                       Medication Due Today
                     </h3>
-                    <p className="text-xs text-[var(--text-muted)] font-medium">
+                    <p className="font-sans text-[length:var(--text-sm)] text-[var(--text-muted)] font-normal leading-[1.6]">
                       {pendingMeds[0].name} ({pendingMeds[0].dose})
                     </p>
                   </div>
@@ -681,25 +890,25 @@ export function HomeView({
                 <button
                   type="button"
                   onClick={() => onNavigate('health')}
-                  className="px-4 py-2 bg-[var(--primary)] text-white text-xs font-bold rounded-xl shadow-xs hover:opacity-90 transition self-stretch sm:self-auto text-center shrink-0 cursor-pointer"
+                  className="px-4 py-2.5 min-h-[44px] bg-[var(--primary)] text-white font-heading text-[length:var(--text-sm)] font-semibold rounded-xl shadow-xs hover:opacity-90 transition self-stretch sm:self-auto text-center shrink-0 cursor-pointer"
                 >
                   View Health
                 </button>
               </div>
             ) : dueVaccines.length > 0 ? (
-              <div className="bg-rose-500/[0.06] border border-rose-500/20 rounded-3xl p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+              <div className="surface-textured bg-rose-500/[0.08] border border-rose-500/25 rounded-3xl p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                 <div className="flex items-start gap-3.5">
                   <div className="p-2.5 bg-rose-500/15 text-rose-500 rounded-2xl shrink-0">
                     <ShieldAlert className="w-5 h-5" />
                   </div>
-                  <div className="space-y-0.5">
-                    <span className="text-[10px] font-black uppercase tracking-wider text-rose-600">
+                  <div className="space-y-1">
+                    <span className="pet-badge inline-flex items-center px-2.5 py-0.5 rounded-full bg-rose-500/15 text-rose-800 dark:text-rose-300 border border-rose-500/30">
                       Needs Attention
                     </span>
-                    <h3 className="font-heading font-black text-sm text-[var(--text)]">
+                    <h3 className="font-display font-bold text-[length:var(--text-base)] text-[var(--text)] tracking-[-0.01em]">
                       Vaccine Due: {dueVaccines[0].name}
                     </h3>
-                    <p className="text-xs text-[var(--text-muted)] font-medium">
+                    <p className="font-sans text-[length:var(--text-sm)] text-[var(--text-muted)] font-normal leading-[1.6] tabular-nums">
                       Due date: {dueVaccines[0].dueDate}
                     </p>
                   </div>
@@ -707,22 +916,22 @@ export function HomeView({
                 <button
                   type="button"
                   onClick={() => onNavigate('health/passport')}
-                  className="px-4 py-2 bg-[var(--primary)] text-white text-xs font-bold rounded-xl shadow-xs hover:opacity-90 transition self-stretch sm:self-auto text-center shrink-0 cursor-pointer"
+                  className="px-4 py-2.5 min-h-[44px] bg-[var(--primary)] text-white font-heading text-[length:var(--text-sm)] font-semibold rounded-xl shadow-xs hover:opacity-90 transition self-stretch sm:self-auto text-center shrink-0 cursor-pointer"
                 >
-                  Passport
+                  Open Passport
                 </button>
               </div>
             ) : (
-              <div className="bg-emerald-500/[0.06] border border-emerald-500/15 rounded-3xl p-4 flex items-center justify-between gap-3">
+              <div className="surface-textured bg-emerald-500/[0.08] border border-emerald-500/20 rounded-3xl p-4 sm:p-5 flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
-                  <div className="w-8 h-8 rounded-full bg-emerald-500/15 flex items-center justify-center text-emerald-600 shrink-0">
-                    <CheckCircle2 className="w-4 h-4" />
+                  <div className="w-10 h-10 rounded-full bg-emerald-500/15 flex items-center justify-center text-emerald-600 dark:text-emerald-400 shrink-0">
+                    <CheckCircle2 className="w-5 h-5" />
                   </div>
                   <div>
-                    <h4 className="text-xs font-bold text-[var(--text)]">
-                      Everything is taken care of for today ✓
+                    <h4 className="font-heading text-[length:var(--text-base)] font-semibold text-[var(--text)]">
+                      Everything is taken care of for today
                     </h4>
-                    <p className="text-[11px] text-[var(--text-muted)] font-medium">
+                    <p className="font-sans text-[length:var(--text-sm)] text-[var(--text-muted)] font-normal leading-[1.6]">
                       {pet.name} is happy, nourished, and all set!
                     </p>
                   </div>
@@ -736,41 +945,42 @@ export function HomeView({
             <div className="flex justify-between items-baseline px-1">
               <h2
                 id="up-next-heading"
-                className="text-xs font-black text-[var(--text-muted)] uppercase tracking-widest"
+                className="font-display font-bold text-[length:var(--text-lg)] text-[var(--text)] tracking-[-0.01em] flex items-center gap-2"
               >
-                Up Next
+                <Clock className="w-4 h-4 text-[var(--primary)]" />
+                <span>Up Next</span>
               </h2>
               <button
                 type="button"
                 onClick={() => onNavigate('reminders')}
-                className="text-xs font-bold text-[var(--primary)] hover:underline flex items-center gap-1"
+                className="font-heading text-[length:var(--text-sm)] font-semibold text-[var(--primary)] hover:underline flex items-center gap-1 py-1 cursor-pointer"
               >
                 <span>View All</span>
-                <ChevronRight className="w-3.5 h-3.5" />
+                <ChevronRight className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="bg-[var(--card-bg)] border border-[var(--card-border)] rounded-3xl p-4 space-y-2.5 shadow-2xs">
+            <div className="surface-textured bg-[var(--card-bg)] border border-[var(--card-border)] rounded-3xl p-4 space-y-2.5 shadow-2xs">
               {pendingTasks.slice(0, 2).map((task, idx) => (
                 <div
                   key={`home-pending-task-${task.id || idx}`}
                   onClick={() => handleTaskRowClick(task)}
-                  className="p-3 rounded-2xl bg-[var(--background-alt)] border border-[var(--card-border)] flex items-center justify-between gap-3 hover:border-[var(--primary)]/30 cursor-pointer transition"
+                  className="p-3.5 min-h-[56px] rounded-2xl bg-[var(--background-alt)] border border-[var(--card-border)] flex items-center justify-between gap-3 hover:border-[var(--primary)]/35 cursor-pointer transition"
                 >
                   <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-7 h-7 rounded-xl bg-[var(--primary)]/10 text-[var(--primary)] flex items-center justify-center shrink-0">
-                      <Clock className="w-3.5 h-3.5" />
+                    <div className="w-8 h-8 rounded-xl bg-[var(--primary)]/12 text-[var(--primary)] flex items-center justify-center shrink-0">
+                      <Clock className="w-4 h-4" />
                     </div>
                     <div className="min-w-0">
-                      <p className="text-xs font-bold text-[var(--text)] truncate">
+                      <p className="font-sans text-[length:var(--text-sm)] font-semibold text-[var(--text)] truncate">
                         {task.title}
                       </p>
-                      <p className="text-[10px] text-[var(--text-muted)] font-medium">
+                      <p className="font-sans tabular-nums text-[length:var(--text-xs)] text-[var(--text-muted)] font-normal">
                         {task.time}
                       </p>
                     </div>
                   </div>
-                  <span className="text-[10px] font-extrabold text-[var(--primary)] bg-[var(--primary)]/10 px-2 py-0.5 rounded-md shrink-0">
+                  <span className="pet-badge tabular-nums text-[var(--primary)] bg-[var(--primary)]/12 px-2.5 py-1 rounded-full shrink-0">
                     +{task.xp} XP
                   </span>
                 </div>
@@ -780,27 +990,27 @@ export function HomeView({
                 <div
                   key={`home-reminder-${reminder.id || idx}`}
                   onClick={() => onNavigate('reminders')}
-                  className="p-3 rounded-2xl bg-[var(--background-alt)] border border-[var(--card-border)] flex items-center justify-between gap-3 hover:border-[var(--primary)]/30 cursor-pointer transition"
+                  className="p-3.5 min-h-[56px] rounded-2xl bg-[var(--background-alt)] border border-[var(--card-border)] flex items-center justify-between gap-3 hover:border-[var(--primary)]/35 cursor-pointer transition"
                 >
                   <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-7 h-7 rounded-xl bg-amber-500/10 text-amber-600 flex items-center justify-center shrink-0">
-                      <Calendar className="w-3.5 h-3.5" />
+                    <div className="w-8 h-8 rounded-xl bg-amber-500/12 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+                      <Calendar className="w-4 h-4" />
                     </div>
                     <div className="min-w-0">
-                      <p className="text-xs font-bold text-[var(--text)] truncate">
+                      <p className="font-sans text-[length:var(--text-sm)] font-semibold text-[var(--text)] truncate">
                         {reminder.title}
                       </p>
-                      <p className="text-[10px] text-[var(--text-muted)] font-medium">
+                      <p className="font-sans tabular-nums text-[length:var(--text-xs)] text-[var(--text-muted)] font-normal">
                         {reminder.time}
                       </p>
                     </div>
                   </div>
-                  <ChevronRight className="w-3.5 h-3.5 text-slate-300 shrink-0" />
+                  <ChevronRight className="w-4 h-4 text-[var(--text-muted)] shrink-0" />
                 </div>
               ))}
 
               {pendingTasks.length === 0 && upcomingReminders.length === 0 && (
-                <p className="text-xs text-[var(--text-muted)] text-center py-2 font-medium">
+                <p className="font-sans text-[length:var(--text-sm)] text-[var(--text-muted)] text-center py-2.5 leading-[1.6]">
                   No further pending activities scheduled.
                 </p>
               )}
@@ -815,36 +1025,37 @@ export function HomeView({
             <div className="flex justify-between items-baseline px-1">
               <h2
                 id="relationship-heading"
-                className="text-xs font-black text-[var(--text-muted)] uppercase tracking-widest"
+                className="font-display font-bold text-[length:var(--text-lg)] text-[var(--text)] tracking-[-0.01em] flex items-center gap-2"
               >
-                Your Bond
+                <Heart className="w-4 h-4 text-[var(--primary)]" />
+                <span>Your Bond</span>
               </h2>
               <button
                 type="button"
                 onClick={() => onNavigate('bond')}
-                className="text-xs font-bold text-[var(--primary)] hover:underline flex items-center gap-1"
+                className="font-heading text-[length:var(--text-sm)] font-semibold text-[var(--primary)] hover:underline flex items-center gap-1 py-1 cursor-pointer"
               >
                 <span>View Relationship</span>
-                <ChevronRight className="w-3.5 h-3.5" />
+                <ChevronRight className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="bg-[var(--card-bg)] border border-[var(--card-border)] rounded-3xl p-5 shadow-2xs space-y-3">
-              <div className="flex items-center justify-between">
+            <div className="surface-textured bg-[var(--card-bg)] border border-[var(--card-border)] rounded-3xl p-5 shadow-2xs space-y-3">
+              <div className="flex items-center justify-between gap-2">
                 <div>
-                  <span className="text-xs font-heading font-black text-[var(--text)]">
+                  <span className="text-[length:var(--text-base)] font-display font-bold text-[var(--text)] tabular-nums block">
                     {pet.levelTitle || 'Best Buddy'} · Level {pet.level}
                   </span>
-                  <p className="text-[11px] text-[var(--text-muted)] font-medium">
+                  <p className="font-sans tabular-nums text-[length:var(--text-sm)] text-[var(--text-muted)] font-semibold mt-0.5">
                     {pet.xp ?? 0} / {pet.nextLevelXp || 1000} XP
                   </p>
                 </div>
-                <div className="w-9 h-9 rounded-2xl bg-[var(--primary)]/10 text-[var(--primary)] flex items-center justify-center font-bold text-sm">
+                <div className="w-10 h-10 rounded-2xl bg-[var(--primary)]/12 text-[var(--primary)] flex items-center justify-center font-bold text-base shrink-0">
                   ❤️
                 </div>
               </div>
 
-              <div className="w-full h-2 bg-[var(--primary)]/10 rounded-full overflow-hidden">
+              <div className="w-full h-2.5 bg-[var(--primary)]/12 rounded-full overflow-hidden">
                 <div
                   className="h-full bg-[var(--primary)] rounded-full transition-all duration-500"
                   style={{
@@ -856,8 +1067,8 @@ export function HomeView({
                 />
               </div>
 
-              <p className="text-[11px] text-[var(--text-muted)] italic font-medium pt-1">
-                "You're building a stronger bond with {pet.name} every day."
+              <p className="font-sans text-[length:var(--text-sm)] text-[var(--text-muted)] leading-[1.6] pt-1">
+                &ldquo;You&apos;re building a stronger bond with {pet.name} every day.&rdquo;
               </p>
             </div>
           </section>
@@ -865,15 +1076,15 @@ export function HomeView({
           {/* 9. ONE USEFUL PAW INSIGHT */}
           {pawInsight && (
             <section aria-labelledby="paw-insight-heading">
-              <div className="bg-gradient-to-br from-[var(--primary)]/[0.06] to-purple-500/[0.04] border border-[var(--primary)]/15 rounded-3xl p-4.5 flex items-start gap-3.5">
-                <div className="w-8 h-8 rounded-xl bg-[var(--primary)]/15 text-[var(--primary)] flex items-center justify-center shrink-0">
+              <div className="surface-textured bg-gradient-to-br from-[var(--primary)]/[0.08] to-purple-500/[0.05] border border-[var(--primary)]/20 rounded-3xl p-5 flex items-start gap-3.5">
+                <div className="w-9 h-9 rounded-xl bg-[var(--primary)]/15 text-[var(--primary)] flex items-center justify-center shrink-0">
                   <Sparkles className="w-4 h-4" />
                 </div>
-                <div className="space-y-0.5">
-                  <h3 className="font-heading font-black text-xs text-[var(--text)] uppercase tracking-wider">
-                    PAW Insight 🧠
+                <div className="space-y-1">
+                  <h3 id="paw-insight-heading" className="font-display font-bold text-[length:var(--text-base)] text-[var(--text)] tracking-[-0.01em]">
+                    PAW Insight
                   </h3>
-                  <p className="text-xs text-[var(--text-muted)] font-medium leading-relaxed">
+                  <p className="font-sans text-[length:var(--text-sm)] sm:text-[length:var(--text-base)] text-[var(--text-muted)] leading-[1.6]">
                     {pawInsight}
                   </p>
                 </div>
@@ -881,104 +1092,91 @@ export function HomeView({
             </section>
           )}
 
-          {/* 10. RECENT MEMORY / ACTIVITY */}
-          <section aria-labelledby="recent-memory-heading" className="space-y-3">
-            <div className="flex justify-between items-baseline px-1">
-              <h2
-                id="recent-memory-heading"
-                className="text-xs font-black text-[var(--text-muted)] uppercase tracking-widest"
-              >
-                Recent Memory
-              </h2>
-              <button
-                type="button"
-                onClick={() => onNavigate('bond')}
-                className="text-xs font-bold text-[var(--primary)] hover:underline flex items-center gap-1"
-              >
-                <span>View Memories</span>
-                <ChevronRight className="w-3.5 h-3.5" />
-              </button>
-            </div>
+          {/* 10. GALLERY WIDGET (Carousel of latest 3 memories with direct click to MemoryView) */}
+          <GalleryWidget
+            memories={petMemories}
+            petName={pet.name}
+            petSpecies={pet.species}
+            onOpenMemoryView={() => onNavigate('/memories')}
+          />
 
-            {latestMemory ? (
-              <div
-                onClick={() => onNavigate('bond')}
-                className="bg-[var(--card-bg)] border border-[var(--card-border)] rounded-3xl p-4 flex items-center gap-4 hover:border-[var(--primary)]/30 cursor-pointer transition shadow-2xs group"
-              >
-                {latestMemory.imageUrl ? (
-                  <img
-                    src={latestMemory.imageUrl}
-                    alt={latestMemory.title}
-                    className="w-14 h-14 rounded-2xl object-cover shrink-0 ring-1 ring-black/5"
-                  />
-                ) : (
-                  <div className="w-14 h-14 rounded-2xl bg-[var(--primary)]/10 text-[var(--primary)] flex items-center justify-center text-xl shrink-0">
-                    📖
-                  </div>
-                )}
-                <div className="min-w-0 flex-1">
-                  <h4 className="text-xs font-bold text-[var(--text)] truncate group-hover:text-[var(--primary)] transition-colors">
-                    {latestMemory.title}
-                  </h4>
-                  <p className="text-[10px] text-[var(--text-muted)] font-semibold mt-0.5">
-                    {latestMemory.date}
-                  </p>
-                  {latestMemory.desc && (
-                    <p className="text-[11px] text-[var(--text-muted)] truncate mt-1">
-                      {latestMemory.desc}
-                    </p>
-                  )}
-                </div>
-                <ChevronRight className="w-4 h-4 text-slate-300 group-hover:text-[var(--primary)] transition-colors shrink-0" />
-              </div>
-            ) : (
-              <div
-                onClick={() => onNavigate('bond')}
-                className="bg-[var(--card-bg)] border border-dashed border-[var(--card-border)] rounded-3xl p-5 text-center flex flex-col items-center justify-center space-y-1.5 cursor-pointer hover:border-[var(--primary)]/40 transition"
-              >
-                <Camera className="w-5 h-5 text-[var(--text-muted)]" />
-                <p className="text-xs font-bold text-[var(--text)]">Capture Today's Memory</p>
-                <p className="text-[10px] text-[var(--text-muted)] font-medium">
-                  Document a snapshot of {pet.name} to preserve the moment
-                </p>
-              </div>
-            )}
-          </section>
-
-          {/* 11. TODAY WITH PET SUMMARY (Minimalist scannable pills) */}
-          <div className="bg-[var(--background-alt)] border border-[var(--card-border)] rounded-2xl p-3.5 flex items-center justify-around text-center">
+          {/* 11. TODAY WITH PET SUMMARY (Minimalist scannable metrics) */}
+          <div className="surface-textured bg-[var(--card-bg)] border border-[var(--card-border)] rounded-2xl p-4 flex items-center justify-around text-center shadow-2xs">
             <div>
-              <span className="block text-xs font-black text-[var(--text)] font-heading">
-                {petTasks.filter((t) => t.completed && t.category === 'feed').length}
+              <span className="block text-[length:var(--text-lg)] font-bold text-[var(--text)] font-heading tabular-nums">
+                {pet.mealsToday ?? petTasks.filter((t) => t.completed && t.category === 'feed').length}
               </span>
-              <span className="text-[9px] uppercase font-bold text-[var(--text-muted)]">Meals</span>
+              <span className="font-sans text-[length:var(--text-xs)] font-semibold text-[var(--text-muted)]">Meals</span>
             </div>
-            <div className="h-6 w-px bg-[var(--card-border)]" />
+            <div className="h-7 w-px bg-[var(--card-border)]" />
             <div>
-              <span className="block text-xs font-black text-[var(--text)] font-heading">
-                {petTasks.filter((t) => t.completed && t.category === 'walk').length > 0 ? '30m+' : '0m'}
+              <span className="block text-[length:var(--text-lg)] font-bold text-[var(--text)] font-heading tabular-nums">
+                {dailyTotalMinutes}m
               </span>
-              <span className="text-[9px] uppercase font-bold text-[var(--text-muted)]">Walks</span>
+              <span className="font-sans text-[length:var(--text-xs)] font-semibold text-[var(--text-muted)]">Walks</span>
             </div>
-            <div className="h-6 w-px bg-[var(--card-border)]" />
+            <div className="h-7 w-px bg-[var(--card-border)]" />
             <div>
-              <span className="block text-xs font-black text-[var(--text)] font-heading">
+              <span className="block text-[length:var(--text-lg)] font-bold text-[var(--text)] font-heading tabular-nums">
                 {dynamicCareScore}%
               </span>
-              <span className="text-[9px] uppercase font-bold text-[var(--text-muted)]">Care Score</span>
+              <span className="font-sans text-[length:var(--text-xs)] font-semibold text-[var(--text-muted)]">Care Score</span>
             </div>
-            <div className="h-6 w-px bg-[var(--card-border)]" />
+            <div className="h-7 w-px bg-[var(--card-border)]" />
             <div>
-              <span className="block text-xs font-black text-[var(--text)] font-heading">
+              <span className="block text-[length:var(--text-lg)] font-bold text-[var(--text)] font-heading tabular-nums">
                 {streakDays}d
               </span>
-              <span className="text-[9px] uppercase font-bold text-[var(--text-muted)]">Streak</span>
+              <span className="font-sans text-[length:var(--text-xs)] font-semibold text-[var(--text-muted)]">Streak</span>
             </div>
           </div>
 
         </div>
 
       </div>
+
+      {/* ================================================== */}
+      {/* WARM PET-FRIENDLY FOOTER                           */}
+      {/* ================================================== */}
+      <footer className="mt-4 pt-6 border-t border-[var(--card-border)]/80 px-2 flex flex-col sm:flex-row items-center justify-between gap-4 text-center sm:text-left">
+        <div className="flex items-center gap-2.5">
+          <div className="w-8 h-8 rounded-xl bg-[var(--primary)]/12 text-[var(--primary)] flex items-center justify-center shrink-0">
+            <PawPrint className="w-4 h-4" />
+          </div>
+          <div>
+            <span className="font-display font-bold text-[length:var(--text-base)] text-[var(--text)] tracking-[-0.01em] block leading-tight">
+              PAWdiCURE Companion Care
+            </span>
+            <p className="font-sans text-[length:var(--text-xs)] sm:text-[length:var(--text-sm)] text-[var(--text-muted)] leading-[1.5]">
+              Warm daily routines, nutrition science, and gentle care for happy paws.
+            </p>
+          </div>
+        </div>
+
+        <nav aria-label="Footer Quick Links" className="flex flex-wrap items-center justify-center gap-2">
+          <button
+            type="button"
+            onClick={() => onNavigate('health/passport')}
+            className="font-heading text-[length:var(--text-sm)] font-semibold text-[var(--text-muted)] hover:text-[var(--primary)] px-3 py-1.5 min-h-[38px] rounded-xl hover:bg-[var(--primary)]/10 transition cursor-pointer"
+          >
+            Health Passport
+          </button>
+          <button
+            type="button"
+            onClick={() => onNavigate('feed')}
+            className="font-heading text-[length:var(--text-sm)] font-semibold text-[var(--text-muted)] hover:text-[var(--primary)] px-3 py-1.5 min-h-[38px] rounded-xl hover:bg-[var(--primary)]/10 transition cursor-pointer"
+          >
+            Nutrition Guide
+          </button>
+          <button
+            type="button"
+            onClick={() => onNavigate('reminders')}
+            className="font-heading text-[length:var(--text-sm)] font-semibold text-[var(--text-muted)] hover:text-[var(--primary)] px-3 py-1.5 min-h-[38px] rounded-xl hover:bg-[var(--primary)]/10 transition cursor-pointer"
+          >
+            Care Reminders
+          </button>
+        </nav>
+      </footer>
 
       {/* Activity Creation & Editing Modal */}
       <LogActivityModal
@@ -1016,7 +1214,7 @@ export function HomeView({
       <PetPhotoUploadModal
         isOpen={isPhotoUploadOpen}
         onClose={() => setIsPhotoUploadOpen(false)}
-        currentPet={pet}
+        pet={pet}
       />
     </div>
   );

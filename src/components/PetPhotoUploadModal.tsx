@@ -9,9 +9,9 @@ import {
   Check,
   Image as ImageIcon,
   Link,
-  RefreshCw,
 } from 'lucide-react';
 import { processImageFile, PRESET_PET_AVATARS } from '../lib/imageUtils';
+import { BlurImage } from './ui/BlurImage';
 
 interface PetPhotoUploadModalProps {
   isOpen: boolean;
@@ -113,7 +113,7 @@ export function PetPhotoUploadModal({
         {/* Live Preview Card */}
         <div className="mt-4 flex flex-col items-center justify-center p-4 bg-[var(--primary-light)] rounded-3xl border border-[var(--primary-border)]">
           <div className="relative group">
-            <img
+            <BlurImage
               src={previewUrl}
               alt={currentPet.name}
               className="w-28 h-28 sm:w-32 sm:h-32 rounded-3xl object-cover ring-4 ring-white shadow-xl"
@@ -201,9 +201,9 @@ export function PetPhotoUploadModal({
                   : 'border-slate-200 hover:border-orange-300 hover:bg-slate-50'
               }`}
             >
-              <div className="w-12 h-12 rounded-2xl bg-orange-50 text-[#ff6b4a] flex items-center justify-center mb-2 shadow-2xs">
+              <div className="w-12 h-12 rounded-2xl bg-orange-50 text-[#ff6b4a] flex items-center justify-center mb-2 shadow-2xs overflow-hidden">
                 {isProcessing ? (
-                  <RefreshCw className="w-6 h-6 animate-spin" />
+                  <div className="skeleton-shimmer w-full h-full" aria-label="Optimizing image" />
                 ) : (
                   <Upload className="w-6 h-6" />
                 )}
@@ -248,7 +248,7 @@ export function PetPhotoUploadModal({
                   }`}
                   title={preset.name}
                 >
-                  <img
+                  <BlurImage
                     src={preset.url}
                     alt={preset.name}
                     className="w-full h-full object-cover"

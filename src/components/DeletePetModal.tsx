@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { Pet } from '../types';
 import { Trash2, AlertTriangle, X } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { BlurImage } from './ui/BlurImage';
 
 interface DeletePetModalProps {
   isOpen: boolean;
@@ -67,7 +68,7 @@ export function DeletePetModal({ isOpen, onClose, pet }: DeletePetModalProps) {
 
         {/* Pet details card */}
         <div className="p-3.5 rounded-2xl bg-red-50/60 border border-red-100 flex items-center gap-3">
-          <img
+          <BlurImage
             src={pet.avatarUrl}
             alt={pet.name}
             className="w-14 h-14 rounded-2xl object-cover ring-2 ring-red-200"

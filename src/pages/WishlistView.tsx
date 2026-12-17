@@ -7,6 +7,7 @@ import {
   Trash2,
   Plus,
 } from 'lucide-react';
+import { BlurImage } from '../components/ui/BlurImage';
 
 export function WishlistView() {
   const {
@@ -64,7 +65,7 @@ export function WishlistView() {
               className="p-4 rounded-3xl bg-white border border-slate-100 shadow-xs flex items-center justify-between gap-3 hover:border-orange-100 transition"
             >
               <div className="flex items-center gap-3">
-                <img
+                <BlurImage
                   src={p.image}
                   alt={p.title}
                   className="w-16 h-16 rounded-2xl object-cover shrink-0 cursor-pointer"

@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useApp } from '../context/AppContext';
+import { BlurImage } from '../components/ui/BlurImage';
 import {
   Gift,
   Award,
@@ -47,7 +48,7 @@ import { RewardItem, RedeemedReward } from '../types';
 import { INITIAL_REWARDS } from '../lib/mockData';
 import { pawPointsService, PawPointTransaction } from '../services/pawPointsService';
 import { AnimatedPointsCounter } from '../components/AnimatedPointsCounter';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence } from 'motion/react';
 
 type MainViewMode = 'catalog' | 'my-vouchers' | 'point-history';
 type CategoryFilter = 'all' | 'clinical' | 'diagnostic' | 'therapeutic' | 'wellness' | 'gear';
@@ -80,8 +81,8 @@ export function RewardsView() {
   const [isTestingEarn, setIsTestingEarn] = useState(false);
 
   const rewards = householdData.rewards && householdData.rewards.length > 0 ? householdData.rewards : INITIAL_REWARDS;
-  const currentPoints = userProfile?.pawPoints !== undefined ? userProfile.pawPoints : (householdData.pawPoints ?? 4820);
-  const currentStreak = householdData.careStreakDays ?? householdData.streakDays ?? 12;
+  const currentPoints = userProfile?.pawPoints !== undefined ? userProfile.pawPoints : (householdData.pawPoints ?? 0);
+  const currentStreak = householdData.careStreakDays ?? householdData.streakDays ?? 0;
   const isCheckedInToday = householdData.lastCheckInDate === new Date().toISOString().slice(0, 10);
   const petLevel = activePet.level || 1;
   const redeemedList = householdData.redeemedRewards || [];
@@ -313,7 +314,7 @@ export function RewardsView() {
   return (
     <div className="flex flex-col w-full pb-24 space-y-4 animate-in fade-in duration-200 max-w-4xl mx-auto">
       {/* 1. PREMIUM HEADER / HERO SECTION */}
-      <div className="relative overflow-hidden rounded-3xl bg-slate-900 text-white p-5 sm:p-7 shadow-xl border border-slate-800/80">
+      <div className="surface-textured relative overflow-hidden rounded-3xl bg-slate-900 text-white p-5 sm:p-7 shadow-xl border border-slate-800/80">
         {/* Soft Ambient Radial Accents */}
         <div className="absolute top-0 right-0 w-80 h-80 bg-[var(--primary)]/15 rounded-full blur-3xl pointer-events-none -mr-20 -mt-20" />
         <div className="absolute bottom-0 left-0 w-64 h-64 bg-amber-500/10 rounded-full blur-2xl pointer-events-none -ml-16 -mb-16" />
@@ -321,10 +322,10 @@ export function RewardsView() {
         <div className="relative z-10 space-y-5">
           {/* Top Row: Balance Header + Clean Check-in & Streak */}
           <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
-            <div className="space-y-1">
+            <div className="space-y-1.5">
               {/* Clean Non-Blinking Status Header */}
-              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-slate-800/80 border border-slate-700/60 text-[10px] font-bold text-amber-300 uppercase tracking-widest">
-                <Coins className="w-3 h-3 text-amber-400" />
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-800/80 border border-slate-700/60 text-xs font-bold text-amber-300 uppercase tracking-widest">
+                <Coins className="w-3.5 h-3.5 text-amber-400" />
                 <span>PAW Points Balance</span>
               </div>
 
@@ -336,12 +337,12 @@ export function RewardsView() {
                   showIncreaseBadge={true}
                   size="hero"
                 />
-                <span className="px-2 py-0.5 rounded-lg bg-amber-400/10 border border-amber-400/20 text-[11px] font-black text-amber-300 uppercase tracking-wider">
+                <span className="px-2.5 py-0.5 rounded-lg bg-amber-400/15 border border-amber-400/25 text-xs font-mono font-bold text-amber-300 uppercase tracking-wider">
                   PAW PTS
                 </span>
               </div>
 
-              <p className="text-xs text-slate-400 font-medium">
+              <p className="text-xs sm:text-sm text-slate-300 font-medium">
                 Syncs with your verified Firestore veterinary passport
               </p>
             </div>
@@ -352,7 +353,7 @@ export function RewardsView() {
                 type="button"
                 onClick={performDailyCheckIn}
                 disabled={isCheckedInToday}
-                className={`px-3.5 py-2 rounded-2xl text-xs font-bold flex items-center gap-2 transition active:scale-95 shadow-sm ${
+                className={`px-4 py-2.5 rounded-2xl text-xs sm:text-sm font-bold flex items-center gap-2 transition active:scale-95 shadow-sm min-h-[42px] ${
                   isCheckedInToday
                     ? 'bg-slate-800 text-emerald-400 border border-emerald-500/30 cursor-default'
                     : 'bg-[var(--primary)] text-white hover:brightness-110 shadow-orange-500/20 cursor-pointer'
@@ -361,32 +362,32 @@ export function RewardsView() {
                 {isCheckedInToday ? (
                   <>
                     <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                    <span>Checked In Today (+15)</span>
+                    <span>Checked In (+15)</span>
                   </>
                 ) : (
                   <>
                     <Sparkles className="w-4 h-4 text-amber-200 shrink-0" />
-                    <span>Check In (+15 Pts)</span>
+                    <span>Check In (+15)</span>
                   </>
                 )}
               </button>
 
-              <div className="flex items-center gap-1.5 px-3 py-2 rounded-2xl bg-slate-800/90 border border-slate-700/70">
+              <div className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-2xl bg-slate-800/90 border border-slate-700/70 min-h-[42px]">
                 <Flame className="w-4 h-4 text-amber-400 fill-amber-400 shrink-0" />
-                <span className="text-xs font-black text-amber-200">{currentStreak}d Streak</span>
+                <span className="text-xs sm:text-sm font-mono font-bold text-amber-200">{currentStreak}d Streak</span>
               </div>
             </div>
           </div>
 
           {/* Metrics Overview Strip */}
           <div className="grid grid-cols-3 gap-2.5 pt-1">
-            <div className="p-3 rounded-2xl bg-slate-800/50 border border-slate-700/50 flex flex-col justify-between">
-              <span className="text-slate-400 text-[10px] font-medium uppercase tracking-wider block">
+            <div className="p-3 rounded-2xl bg-slate-800/60 border border-slate-700/60 flex flex-col justify-between">
+              <span className="text-slate-400 text-xs font-medium uppercase tracking-wider block">
                 Companion
               </span>
-              <span className="font-bold text-slate-100 text-xs sm:text-sm mt-0.5 truncate flex items-center gap-1">
+              <span className="font-bold text-slate-100 text-xs sm:text-sm mt-1 truncate flex items-center gap-1">
                 <span>{activePet.name}</span>
-                <span className="text-amber-400 font-black text-[11px]">• Lvl {petLevel}</span>
+                <span className="text-amber-400 font-mono font-bold text-xs">• Lvl {petLevel}</span>
               </span>
             </div>
 
@@ -395,25 +396,27 @@ export function RewardsView() {
                 setViewMode('point-history');
                 setLedgerTab('all');
               }}
-              className="p-3 rounded-2xl bg-slate-800/50 border border-slate-700/50 hover:bg-slate-800/80 transition flex flex-col justify-between cursor-pointer"
+              className="p-3 rounded-2xl bg-slate-800/60 border border-slate-700/60 hover:bg-slate-800/80 transition flex flex-col justify-between cursor-pointer"
               title="Click to view full transaction ledger"
             >
-              <span className="text-slate-400 text-[10px] font-medium uppercase tracking-wider block">
+              <span className="text-slate-400 text-xs font-medium uppercase tracking-wider block">
                 Activity Flow
               </span>
-              <span className="font-bold text-xs sm:text-sm mt-0.5 flex items-center gap-1.5">
-                <span className="text-emerald-400 font-semibold">+{totalEarnedPoints.toLocaleString()}</span>
+              <span className="font-mono font-bold text-xs sm:text-sm mt-1 flex items-center gap-1">
+                <span className="text-emerald-400">+{totalEarnedPoints.toLocaleString()}</span>
                 <span className="text-slate-500">/</span>
-                <span className="text-rose-400 font-semibold">-{totalSpentPoints.toLocaleString()}</span>
+                <span className="text-rose-400">-{totalSpentPoints.toLocaleString()}</span>
               </span>
             </div>
 
-            <div className="p-3 rounded-2xl bg-slate-800/50 border border-slate-700/50 flex flex-col justify-between">
-              <span className="text-slate-400 text-[10px] font-medium uppercase tracking-wider block">
-                Voucher Value
+            <div className="p-3 rounded-2xl bg-slate-800/60 border border-slate-700/60 flex flex-col justify-between">
+              <span className="text-slate-400 text-xs font-medium uppercase tracking-wider block">
+                Redeemed Value
               </span>
-              <span className="font-bold text-emerald-400 text-xs sm:text-sm mt-0.5 truncate">
-                $280+ Unlocked
+              <span className="font-mono font-bold text-emerald-400 text-xs sm:text-sm mt-1 truncate">
+                {redeemedList.length > 0
+                  ? `${redeemedList.length} Voucher${redeemedList.length > 1 ? 's' : ''} (${totalSpentPoints.toLocaleString()} pts)`
+                  : '0 Redeemed'}
               </span>
             </div>
           </div>
@@ -421,23 +424,23 @@ export function RewardsView() {
       </div>
 
       {/* 1.5 UNLOCKED CARE ACHIEVEMENTS & VECTOR ICON BADGES */}
-      <div className="bg-[var(--card-bg)] rounded-3xl p-4 sm:p-5 border border-[var(--card-border)] shadow-2xs space-y-3">
-        <div className="flex items-center justify-between">
+      <div className="surface-textured bg-[var(--card-bg)] rounded-3xl p-4 sm:p-5 border border-[var(--card-border)] shadow-2xs space-y-3">
+        <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <Award className="w-4 h-4 text-[var(--primary)]" />
-            <h3 className="font-heading font-black text-sm text-[var(--text)]">
+            <Award className="w-5 h-5 text-[var(--primary)]" />
+            <h3 className="font-display font-bold text-base sm:text-lg text-[var(--text)]">
               Unlocked Care Achievements
             </h3>
           </div>
-          <span className="text-[10px] font-bold text-[var(--primary)] uppercase tracking-wider px-2 py-0.5 rounded-full bg-[var(--primary)]/10">
-            Dynamic Vector Icons
+          <span className="text-xs font-bold text-[var(--primary)] uppercase tracking-wider px-2.5 py-1 rounded-full bg-[var(--primary)]/15 shrink-0">
+            Badges
           </span>
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
           {/* Achievement 1: Feeding / Nutrition */}
           {(() => {
-            const isUnlocked = isCheckedInToday || petLevel >= 1;
+            const isUnlocked = isCheckedInToday || (activePet.mealsToday ?? 0) > 0 || (activePet.dailyGramsFed ?? 0) > 0;
             return (
               <div className={`p-3 rounded-2xl border flex flex-col items-center text-center transition ${
                 isUnlocked
@@ -563,25 +566,25 @@ export function RewardsView() {
       </div>
 
       {/* 2. MAIN SEGMENTED NAVIGATION SWITCHER */}
-      <div className="p-1 bg-white rounded-2xl border border-slate-200/80 shadow-2xs flex items-center relative">
+      <div className="surface-textured p-1.5 bg-[var(--card-bg)] rounded-2xl border border-[var(--card-border)] shadow-2xs flex items-center relative">
         <button
           type="button"
           onClick={() => setViewMode('catalog')}
-          className={`relative flex-1 py-2.5 px-3 rounded-xl text-xs font-bold transition flex items-center justify-center gap-2 cursor-pointer z-10 ${
-            viewMode === 'catalog' ? 'text-slate-900 font-black' : 'text-slate-600 hover:text-slate-900'
+          className={`relative flex-1 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold transition flex items-center justify-center gap-1.5 cursor-pointer z-10 min-h-[42px] ${
+            viewMode === 'catalog' ? 'text-[var(--text)] font-extrabold' : 'text-[var(--text-muted)] hover:text-[var(--text)]'
           }`}
         >
           {viewMode === 'catalog' && (
             <motion.div
               layoutId="mainNavIndicator"
-              className="absolute inset-0 bg-slate-100 rounded-xl shadow-2xs border border-slate-200/60"
+              className="absolute inset-0 bg-[var(--background-alt)] rounded-xl shadow-2xs border border-[var(--card-border)]"
               transition={{ type: 'spring', stiffness: 400, damping: 35 }}
             />
           )}
           <span className="relative z-10 flex items-center gap-1.5">
-            <Gift className="w-3.5 h-3.5 text-[var(--primary)]" />
-            <span>Perks Catalog</span>
-            <span className="px-1.5 py-0.2 rounded-full bg-slate-200/70 text-[10px] text-slate-700">
+            <Gift className="w-4 h-4 text-[var(--primary)]" />
+            <span>Perks</span>
+            <span className="px-1.5 py-0.2 rounded-full bg-[var(--primary)]/15 text-xs font-mono text-[var(--primary)]">
               {rewards.length}
             </span>
           </span>
@@ -590,22 +593,22 @@ export function RewardsView() {
         <button
           type="button"
           onClick={() => setViewMode('my-vouchers')}
-          className={`relative flex-1 py-2.5 px-3 rounded-xl text-xs font-bold transition flex items-center justify-center gap-2 cursor-pointer z-10 ${
-            viewMode === 'my-vouchers' ? 'text-slate-900 font-black' : 'text-slate-600 hover:text-slate-900'
+          className={`relative flex-1 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold transition flex items-center justify-center gap-1.5 cursor-pointer z-10 min-h-[42px] ${
+            viewMode === 'my-vouchers' ? 'text-[var(--text)] font-extrabold' : 'text-[var(--text-muted)] hover:text-[var(--text)]'
           }`}
         >
           {viewMode === 'my-vouchers' && (
             <motion.div
               layoutId="mainNavIndicator"
-              className="absolute inset-0 bg-slate-100 rounded-xl shadow-2xs border border-slate-200/60"
+              className="absolute inset-0 bg-[var(--background-alt)] rounded-xl shadow-2xs border border-[var(--card-border)]"
               transition={{ type: 'spring', stiffness: 400, damping: 35 }}
             />
           )}
           <span className="relative z-10 flex items-center gap-1.5">
-            <Ticket className="w-3.5 h-3.5 text-amber-600" />
-            <span>My Vouchers</span>
+            <Ticket className="w-4 h-4 text-amber-500" />
+            <span>Vouchers</span>
             {redeemedList.length > 0 && (
-              <span className="px-1.5 py-0.2 rounded-full bg-amber-100 text-[10px] text-amber-900 font-black">
+              <span className="px-1.5 py-0.2 rounded-full bg-amber-500/20 text-xs font-mono text-amber-600 dark:text-amber-300 font-bold">
                 {redeemedList.length}
               </span>
             )}
@@ -615,21 +618,21 @@ export function RewardsView() {
         <button
           type="button"
           onClick={() => setViewMode('point-history')}
-          className={`relative flex-1 py-2.5 px-3 rounded-xl text-xs font-bold transition flex items-center justify-center gap-2 cursor-pointer z-10 ${
-            viewMode === 'point-history' ? 'text-slate-900 font-black' : 'text-slate-600 hover:text-slate-900'
+          className={`relative flex-1 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold transition flex items-center justify-center gap-1.5 cursor-pointer z-10 min-h-[42px] ${
+            viewMode === 'point-history' ? 'text-[var(--text)] font-extrabold' : 'text-[var(--text-muted)] hover:text-[var(--text)]'
           }`}
         >
           {viewMode === 'point-history' && (
             <motion.div
               layoutId="mainNavIndicator"
-              className="absolute inset-0 bg-slate-100 rounded-xl shadow-2xs border border-slate-200/60"
+              className="absolute inset-0 bg-[var(--background-alt)] rounded-xl shadow-2xs border border-[var(--card-border)]"
               transition={{ type: 'spring', stiffness: 400, damping: 35 }}
             />
           )}
           <span className="relative z-10 flex items-center gap-1.5">
-            <History className="w-3.5 h-3.5 text-slate-700" />
+            <History className="w-4 h-4 text-[var(--text-muted)]" />
             <span>Ledger</span>
-            <span className="px-1.5 py-0.2 rounded-full bg-slate-200/70 text-[10px] text-slate-700">
+            <span className="px-1.5 py-0.2 rounded-full bg-[var(--card-border)] text-xs font-mono text-[var(--text)]">
               {transactions.length}
             </span>
           </span>
@@ -640,30 +643,30 @@ export function RewardsView() {
       {viewMode === 'catalog' && (
         <div className="space-y-4">
           {/* Search & Category Filter */}
-          <div className="space-y-2.5">
+          <div className="space-y-3">
             {/* Search Input */}
             <div className="relative w-full">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <Search className="w-4 h-4 text-[var(--text-muted)] absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={rewardSearchQuery}
                 onChange={(e) => setRewardSearchQuery(e.target.value)}
-                placeholder="Search clinical perks, dental care, DNA tests, vaccines..."
-                className="w-full pl-9 pr-9 py-2.5 text-xs rounded-2xl bg-white border border-slate-200/90 focus:outline-none focus:ring-2 focus:ring-[var(--primary)] focus:border-transparent transition shadow-2xs"
+                placeholder="Search clinical perks, dental care, DNA tests..."
+                className="w-full pl-10 pr-10 py-3 text-sm rounded-2xl bg-[var(--card-bg)] border border-[var(--card-border)] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)] focus:border-transparent transition shadow-2xs min-h-[46px]"
               />
               {rewardSearchQuery && (
                 <button
                   type="button"
                   onClick={() => setRewardSearchQuery('')}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-0.5"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text)] p-1 cursor-pointer"
                 >
-                  <X className="w-3.5 h-3.5" />
+                  <X className="w-4 h-4" />
                 </button>
               )}
             </div>
 
-            {/* Smooth Category Filter Pills */}
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
+            {/* Smooth Category Filter Chips */}
+            <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
               {categoryTabs.map((cat) => {
                 const Icon = cat.icon;
                 const isActive = activeCategory === cat.id;
@@ -672,21 +675,21 @@ export function RewardsView() {
                     key={cat.id}
                     type="button"
                     onClick={() => setActiveCategory(cat.id as CategoryFilter)}
-                    className={`relative px-3.5 py-2 rounded-full text-xs font-bold whitespace-nowrap transition cursor-pointer flex items-center gap-1.5 ${
+                    className={`relative px-3.5 py-2.5 rounded-full text-xs sm:text-sm font-bold whitespace-nowrap transition cursor-pointer flex items-center gap-1.5 min-h-[40px] ${
                       isActive
                         ? 'text-white'
-                        : 'bg-white border border-slate-200/90 text-slate-600 hover:bg-slate-50 hover:text-slate-900 shadow-2xs'
+                        : 'bg-[var(--card-bg)] border border-[var(--card-border)] text-[var(--text-muted)] hover:text-[var(--text)] shadow-2xs'
                     }`}
                   >
                     {isActive && (
                       <motion.div
                         layoutId="activeCategoryPill"
-                        className="absolute inset-0 bg-slate-900 rounded-full shadow-xs"
+                        className="absolute inset-0 bg-[var(--primary)] rounded-full shadow-xs"
                         transition={{ type: 'spring', stiffness: 450, damping: 35 }}
                       />
                     )}
                     <span className="relative z-10 flex items-center gap-1.5">
-                      <Icon className={`w-3.5 h-3.5 ${isActive ? 'text-amber-300' : 'text-slate-500'}`} />
+                      <Icon className={`w-4 h-4 ${isActive ? 'text-amber-200' : 'text-[var(--text-muted)]'}`} />
                       <span>{cat.label}</span>
                     </span>
                   </button>
@@ -697,14 +700,14 @@ export function RewardsView() {
 
           {/* Reward Cards Grid / List */}
           {filteredRewards.length === 0 ? (
-            <div className="p-10 text-center bg-white rounded-3xl border border-slate-200/90 shadow-2xs space-y-3">
-              <div className="w-14 h-14 mx-auto rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center text-2xl">
+            <div className="surface-textured p-10 text-center bg-[var(--card-bg)] rounded-3xl border border-[var(--card-border)] shadow-2xs space-y-3">
+              <div className="w-14 h-14 mx-auto rounded-2xl bg-amber-500/15 text-amber-500 flex items-center justify-center text-2xl">
                 🔍
               </div>
-              <h4 className="font-heading font-bold text-sm text-slate-900">
+              <h4 className="font-display font-bold text-base text-[var(--text)]">
                 No matching veterinary perks found
               </h4>
-              <p className="text-xs text-slate-500 max-w-xs mx-auto">
+              <p className="text-xs sm:text-sm text-[var(--text-muted)] max-w-xs mx-auto">
                 Try clearing your search or switching to another category tab.
               </p>
               <button
@@ -713,7 +716,7 @@ export function RewardsView() {
                   setRewardSearchQuery('');
                   setActiveCategory('all');
                 }}
-                className="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold shadow-xs hover:bg-black transition cursor-pointer"
+                className="px-4 py-2.5 rounded-xl bg-[var(--primary)] text-white text-xs sm:text-sm font-bold shadow-xs hover:opacity-90 transition cursor-pointer min-h-[40px]"
               >
                 Reset Filters
               </button>
@@ -728,9 +731,6 @@ export function RewardsView() {
                 const pointsProgress = Math.min(100, Math.round((currentPoints / reward.pointsCost) * 100));
                 const pointsNeeded = Math.max(0, reward.pointsCost - currentPoints);
 
-                // Check if user already holds this voucher
-                const alreadyRedeemed = redeemedList.find((r) => r.rewardId === reward.id);
-
                 return (
                   <motion.div
                     key={reward.id}
@@ -738,20 +738,20 @@ export function RewardsView() {
                     initial={{ opacity: 0, y: 6 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ duration: 0.2 }}
-                    className={`group bg-white rounded-3xl p-4 sm:p-5 border transition-all duration-200 shadow-2xs space-y-3.5 ${
+                    className={`surface-textured group bg-[var(--card-bg)] rounded-3xl p-4 sm:p-5 border transition-all duration-200 shadow-2xs space-y-3.5 ${
                       isLocked
-                        ? 'border-slate-200/70 bg-slate-50/50'
+                        ? 'border-[var(--card-border)] opacity-80'
                         : canAfford
-                        ? 'border-slate-200/90 hover:border-amber-400/80 hover:shadow-md'
-                        : 'border-slate-200/90 hover:border-slate-300 hover:shadow-xs'
+                        ? 'border-[var(--card-border)] hover:border-amber-400/80 hover:shadow-md'
+                        : 'border-[var(--card-border)] hover:shadow-xs'
                     }`}
                   >
                     {/* Card Header & Thumbnail */}
                     <div className="flex items-start gap-3.5">
                       {/* Thumbnail Container */}
-                      <div className="relative w-20 h-20 rounded-2xl overflow-hidden shrink-0 border border-slate-200/80 bg-slate-100">
+                      <div className="relative w-20 h-20 rounded-2xl overflow-hidden shrink-0 border border-[var(--card-border)] bg-[var(--background-alt)]">
                         {reward.image ? (
-                          <img
+                          <BlurImage
                             src={reward.image}
                             alt={reward.title}
                             referrerPolicy="no-referrer"
@@ -773,22 +773,22 @@ export function RewardsView() {
                       {/* Main Details */}
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center justify-between gap-1.5 flex-wrap">
-                          <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md bg-amber-50 border border-amber-200/80 text-amber-800">
+                          <span className="text-xs font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-md bg-amber-500/15 border border-amber-500/25 text-amber-600 dark:text-amber-300">
                             {reward.retailValue || 'Exclusive Perk'}
                           </span>
 
                           {isLocked ? (
-                            <span className="text-[10px] font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-md flex items-center gap-1">
-                              <Lock className="w-3 h-3 text-slate-400" />
+                            <span className="text-xs font-bold text-[var(--text-muted)] bg-[var(--background-alt)] px-2.5 py-0.5 rounded-md flex items-center gap-1">
+                              <Lock className="w-3 h-3" />
                               <span>Requires Lvl {reqLevel}</span>
                             </span>
                           ) : canAfford ? (
-                            <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200/60 px-2 py-0.5 rounded-md flex items-center gap-1">
-                              <CheckCircle2 className="w-3 h-3 text-emerald-600" />
+                            <span className="text-xs font-bold text-emerald-600 dark:text-emerald-300 bg-emerald-500/15 border border-emerald-500/25 px-2.5 py-0.5 rounded-md flex items-center gap-1">
+                              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
                               <span>Ready to Redeem</span>
                             </span>
                           ) : (
-                            <span className="text-[10px] font-semibold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-md">
+                            <span className="text-xs font-mono font-semibold text-[var(--text-muted)] bg-[var(--background-alt)] px-2.5 py-0.5 rounded-md">
                               {pointsProgress}% Unlocked
                             </span>
                           )}
@@ -796,19 +796,19 @@ export function RewardsView() {
 
                         <h4
                           onClick={() => setSelectedReward(reward)}
-                          className="font-heading font-bold text-sm sm:text-base text-slate-900 mt-1 cursor-pointer hover:text-[var(--primary)] transition line-clamp-1"
+                          className="font-display font-bold text-base sm:text-lg text-[var(--text)] mt-1.5 cursor-pointer hover:text-[var(--primary)] transition line-clamp-1"
                         >
                           {reward.title}
                         </h4>
 
-                        <p className="text-[11px] text-slate-500 mt-0.5 line-clamp-2 leading-relaxed">
+                        <p className="text-xs sm:text-sm text-[var(--text-muted)] mt-0.5 line-clamp-2 leading-relaxed">
                           {reward.description}
                         </p>
 
                         {reward.partnerName && (
-                          <div className="flex items-center gap-1 text-[10px] text-slate-400 mt-1">
-                            <Building2 className="w-3 h-3" />
-                            <span>Partner: <strong>{reward.partnerName}</strong></span>
+                          <div className="flex items-center gap-1 text-xs text-[var(--text-muted)] mt-1.5">
+                            <Building2 className="w-3.5 h-3.5" />
+                            <span>Partner: <strong className="text-[var(--text)]">{reward.partnerName}</strong></span>
                           </div>
                         )}
                       </div>
@@ -816,14 +816,14 @@ export function RewardsView() {
 
                     {/* Progress Bar for Locked / Affordable States */}
                     {!canAfford && !isLocked && (
-                      <div className="space-y-1">
-                        <div className="flex items-center justify-between text-[10px] font-bold text-slate-500">
+                      <div className="space-y-1.5">
+                        <div className="flex items-center justify-between text-xs font-bold text-[var(--text-muted)]">
                           <span>Progress to unlock</span>
-                          <span className="text-slate-700">
+                          <span className="font-mono text-[var(--text)]">
                             {pointsNeeded.toLocaleString()} pts to go ({pointsProgress}%)
                           </span>
                         </div>
-                        <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                        <div className="w-full h-2 bg-[var(--background-alt)] rounded-full overflow-hidden">
                           <div
                             className="h-full bg-[var(--primary)] rounded-full transition-all duration-500"
                             style={{ width: `${pointsProgress}%` }}
@@ -833,22 +833,22 @@ export function RewardsView() {
                     )}
 
                     {/* Bottom Action Footer */}
-                    <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
+                    <div className="pt-3 border-t border-[var(--card-border)] flex items-center justify-between gap-2">
                       <div>
-                        <span className="text-[10px] text-slate-400 block font-medium uppercase tracking-wider">
+                        <span className="text-xs text-[var(--text-muted)] block font-medium uppercase tracking-wider">
                           Voucher Cost
                         </span>
-                        <span className="text-sm sm:text-base font-extrabold text-slate-900 flex items-center gap-1 font-heading">
+                        <span className="text-base sm:text-lg font-extrabold text-[var(--text)] flex items-center gap-1.5 font-mono">
                           <span>{reward.pointsCost.toLocaleString()}</span>
-                          <span className="text-[11px] text-[var(--primary)] font-bold">PAW PTS</span>
+                          <span className="text-xs text-[var(--primary)] font-bold">PAW PTS</span>
                         </span>
                       </div>
 
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex items-center gap-2">
                         <button
                           type="button"
                           onClick={() => setSelectedReward(reward)}
-                          className="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition cursor-pointer"
+                          className="p-2.5 rounded-xl text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--background-alt)] transition cursor-pointer min-w-[40px] min-h-[40px] flex items-center justify-center"
                           title="View clinical terms & conditions"
                         >
                           <Info className="w-4 h-4" />
@@ -858,19 +858,19 @@ export function RewardsView() {
                           <button
                             type="button"
                             disabled
-                            className="px-4 py-2 rounded-2xl bg-slate-100 text-slate-400 text-xs font-bold flex items-center gap-1.5 cursor-not-allowed"
+                            className="px-4 py-2.5 rounded-2xl bg-[var(--background-alt)] text-[var(--text-muted)] text-xs sm:text-sm font-bold flex items-center gap-1.5 cursor-not-allowed min-h-[42px]"
                           >
-                            <Lock className="w-3.5 h-3.5" />
+                            <Lock className="w-4 h-4" />
                             <span>Requires Lvl {reqLevel}</span>
                           </button>
                         ) : canAfford ? (
                           <button
                             type="button"
                             onClick={() => handleRedeemClick(reward)}
-                            className="px-4 py-2 rounded-2xl bg-[var(--primary)] hover:brightness-110 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm shadow-orange-500/20 active:scale-95 transition cursor-pointer"
+                            className="px-4 py-2.5 rounded-2xl bg-[var(--primary)] hover:brightness-110 text-white text-xs sm:text-sm font-bold flex items-center gap-1.5 shadow-sm shadow-orange-500/20 active:scale-95 transition cursor-pointer min-h-[42px]"
                           >
-                            <Gift className="w-3.5 h-3.5" />
-                            <span>Redeem Voucher</span>
+                            <Gift className="w-4 h-4" />
+                            <span>Redeem</span>
                           </button>
                         ) : (
                           <button
@@ -882,9 +882,9 @@ export function RewardsView() {
                                 '🔒'
                               );
                             }}
-                            className="px-4 py-2 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold flex items-center gap-1 transition cursor-pointer"
+                            className="px-4 py-2.5 rounded-2xl bg-[var(--background-alt)] border border-[var(--card-border)] text-[var(--text)] text-xs sm:text-sm font-mono font-bold flex items-center gap-1 transition cursor-pointer min-h-[42px]"
                           >
-                            <span>{pointsNeeded.toLocaleString()} pts to go</span>
+                            <span>{pointsNeeded.toLocaleString()} pts left</span>
                           </button>
                         )}
                       </div>
@@ -901,34 +901,34 @@ export function RewardsView() {
       {viewMode === 'my-vouchers' && (
         <div className="space-y-3.5">
           <div className="flex items-center justify-between">
-            <h3 className="font-heading font-bold text-xs text-slate-500 uppercase tracking-wider">
+            <h3 className="font-display font-bold text-sm text-[var(--text-muted)] uppercase tracking-wider">
               Active Redeemed Vouchers ({redeemedList.length})
             </h3>
             <button
               type="button"
               onClick={() => setViewMode('catalog')}
-              className="text-xs text-[var(--primary)] font-bold hover:underline cursor-pointer flex items-center gap-1"
+              className="text-xs sm:text-sm text-[var(--primary)] font-bold hover:underline cursor-pointer flex items-center gap-1"
             >
-              <span>Explore More Perks</span>
-              <ArrowRight className="w-3 h-3" />
+              <span>Explore More</span>
+              <ArrowRight className="w-3.5 h-3.5" />
             </button>
           </div>
 
           {redeemedList.length === 0 ? (
-            <div className="p-10 text-center bg-white rounded-3xl border border-slate-200/90 shadow-2xs space-y-3">
-              <div className="w-14 h-14 mx-auto rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center text-2xl">
+            <div className="surface-textured p-10 text-center bg-[var(--card-bg)] rounded-3xl border border-[var(--card-border)] shadow-2xs space-y-3">
+              <div className="w-14 h-14 mx-auto rounded-2xl bg-amber-500/15 text-amber-500 flex items-center justify-center text-2xl">
                 🎫
               </div>
-              <h4 className="font-heading font-bold text-sm text-slate-900">
+              <h4 className="font-display font-bold text-base text-[var(--text)]">
                 No Active Vouchers Yet
               </h4>
-              <p className="text-xs text-slate-500 max-w-xs mx-auto">
-                Complete daily care rituals, log walks, and maintain check-in streaks to redeem dental scaling, DNA profiling, and spa treatments.
+              <p className="text-xs sm:text-sm text-[var(--text-muted)] max-w-xs mx-auto">
+                Complete daily care rituals, log walks, and maintain check-in streaks to redeem clinical &amp; spa rewards.
               </p>
               <button
                 type="button"
                 onClick={() => setViewMode('catalog')}
-                className="px-4 py-2 rounded-2xl bg-[var(--primary)] text-white text-xs font-bold shadow-sm hover:brightness-110 transition cursor-pointer"
+                className="px-4 py-2.5 rounded-2xl bg-[var(--primary)] text-white text-xs sm:text-sm font-bold shadow-sm hover:brightness-110 transition cursor-pointer min-h-[42px]"
               >
                 Browse Perks Catalog
               </button>
@@ -938,41 +938,41 @@ export function RewardsView() {
               {redeemedList.map((voucher) => (
                 <div
                   key={voucher.id}
-                  className="p-4 sm:p-5 rounded-3xl bg-white border border-slate-200/90 shadow-2xs space-y-3.5 hover:border-amber-300 transition"
+                  className="surface-textured p-4 sm:p-5 rounded-3xl bg-[var(--card-bg)] border border-[var(--card-border)] shadow-2xs space-y-3.5 hover:border-amber-400/60 transition"
                 >
                   <div className="flex items-start justify-between gap-3">
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        <span className="px-2 py-0.5 rounded-md bg-emerald-50 border border-emerald-200/80 text-emerald-700 text-[10px] font-bold flex items-center gap-1">
-                          <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-                          <span>Verified Voucher</span>
+                    <div className="space-y-1.5">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="px-2.5 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-500/25 text-emerald-500 text-xs font-bold flex items-center gap-1">
+                          <CheckCircle2 className="w-3.5 h-3.5" />
+                          <span>Verified</span>
                         </span>
-                        <span className="text-[10px] text-slate-400 font-semibold">
+                        <span className="text-xs text-[var(--text-muted)] font-semibold">
                           Redeemed {voucher.redeemedAt}
                         </span>
                       </div>
-                      <h4 className="font-heading font-bold text-sm sm:text-base text-slate-900">
+                      <h4 className="font-display font-bold text-base sm:text-lg text-[var(--text)]">
                         {voucher.title}
                       </h4>
                     </div>
 
                     <div className="text-right shrink-0">
-                      <span className="font-mono font-bold text-xs sm:text-sm text-slate-800 bg-slate-100 px-3 py-1 rounded-xl border border-slate-200">
+                      <span className="font-mono font-bold text-xs sm:text-sm text-[var(--text)] bg-[var(--background-alt)] px-3 py-1.5 rounded-xl border border-[var(--card-border)]">
                         {voucher.code}
                       </span>
                     </div>
                   </div>
 
-                  <div className="pt-2.5 border-t border-slate-100 flex items-center justify-between">
-                    <span className="text-[11px] text-slate-500">
-                      Cost: <strong className="text-slate-800">{voucher.pointsSpent.toLocaleString()} PAW PTS</strong>
+                  <div className="pt-3 border-t border-[var(--card-border)] flex items-center justify-between gap-2">
+                    <span className="text-xs sm:text-sm text-[var(--text-muted)]">
+                      Cost: <strong className="font-mono text-[var(--text)]">{voucher.pointsSpent.toLocaleString()} PAW PTS</strong>
                     </span>
                     <button
                       type="button"
                       onClick={() => setViewingVoucher(voucher)}
-                      className="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-black text-white text-xs font-bold flex items-center gap-1.5 transition active:scale-95 cursor-pointer"
+                      className="px-4 py-2 rounded-xl bg-[var(--primary)] hover:opacity-90 text-white text-xs sm:text-sm font-bold flex items-center gap-1.5 transition active:scale-95 cursor-pointer min-h-[40px]"
                     >
-                      <Ticket className="w-3.5 h-3.5 text-amber-300" />
+                      <Ticket className="w-4 h-4" />
                       <span>Show Barcode</span>
                     </button>
                   </div>
@@ -986,19 +986,19 @@ export function RewardsView() {
       {/* 5. POINT ACTIVITY LEDGER VIEW (All, Earnings, Redemptions) */}
       {viewMode === 'point-history' && (
         <div className="space-y-4">
-          <div className="p-4 sm:p-5 bg-white rounded-3xl border border-slate-200/90 shadow-2xs space-y-4">
+          <div className="surface-textured p-4 sm:p-5 bg-[var(--card-bg)] rounded-3xl border border-[var(--card-border)] shadow-2xs space-y-4">
             {/* Header */}
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-2xl bg-amber-500/10 text-amber-600 flex items-center justify-center font-black">
+                <div className="w-10 h-10 rounded-2xl bg-amber-500/15 text-amber-500 flex items-center justify-center font-black shrink-0">
                   <Coins className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="font-heading font-black text-sm sm:text-base text-slate-900">
+                  <h3 className="font-display font-bold text-base sm:text-lg text-[var(--text)]">
                     Activity &amp; Points Ledger
                   </h3>
-                  <p className="text-[11px] text-slate-500">
-                    Categorized transactions with real-time Firestore persistence
+                  <p className="text-xs text-[var(--text-muted)]">
+                    Categorized transactions with Firestore sync
                   </p>
                 </div>
               </div>
@@ -1007,31 +1007,35 @@ export function RewardsView() {
                 type="button"
                 onClick={handleRefreshTransactions}
                 disabled={isLoadingTxs}
-                className="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-black text-xs font-bold text-white flex items-center gap-1.5 transition cursor-pointer"
+                className="px-3.5 py-2 rounded-xl bg-[var(--background-alt)] border border-[var(--card-border)] text-xs sm:text-sm font-bold text-[var(--text)] flex items-center gap-1.5 transition cursor-pointer min-h-[38px] shrink-0"
               >
-                <RefreshCw className={`w-3.5 h-3.5 text-amber-300 ${isLoadingTxs ? 'animate-spin' : ''}`} />
+                {isLoadingTxs ? (
+                  <div className="skeleton-shimmer w-4 h-4 rounded-md" />
+                ) : (
+                  <RefreshCw className="w-4 h-4 text-[var(--primary)]" />
+                )}
                 <span>{isLoadingTxs ? 'Syncing...' : 'Sync'}</span>
               </button>
             </div>
 
             {/* Interactive Categorization Tabs (All, Earnings, Redemptions) */}
-            <div className="p-1 bg-slate-100 rounded-2xl flex items-center relative">
+            <div className="p-1.5 bg-[var(--background-alt)] border border-[var(--card-border)] rounded-2xl flex items-center relative">
               <button
                 type="button"
                 onClick={() => setLedgerTab('all')}
-                className={`relative flex-1 py-2 px-2.5 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer z-10 ${
-                  ledgerTab === 'all' ? 'text-slate-900 font-black' : 'text-slate-600 hover:text-slate-900'
+                className={`relative flex-1 py-2.5 px-2 rounded-xl text-xs sm:text-sm font-bold transition flex items-center justify-center gap-1.5 cursor-pointer z-10 min-h-[40px] ${
+                  ledgerTab === 'all' ? 'text-[var(--text)] font-extrabold' : 'text-[var(--text-muted)] hover:text-[var(--text)]'
                 }`}
               >
                 {ledgerTab === 'all' && (
                   <motion.div
                     layoutId="ledgerTabIndicator"
-                    className="absolute inset-0 bg-white rounded-xl shadow-2xs border border-slate-200/60"
+                    className="absolute inset-0 bg-[var(--card-bg)] rounded-xl shadow-2xs border border-[var(--card-border)]"
                     transition={{ type: 'spring', stiffness: 400, damping: 35 }}
                   />
                 )}
-                <span className="relative z-10 flex items-center gap-1.5">
-                  <Activity className="w-3.5 h-3.5 text-slate-500" />
+                <span className="relative z-10 flex items-center gap-1">
+                  <Activity className="w-3.5 h-3.5" />
                   <span>All ({transactions.length})</span>
                 </span>
               </button>
@@ -1039,40 +1043,40 @@ export function RewardsView() {
               <button
                 type="button"
                 onClick={() => setLedgerTab('earnings')}
-                className={`relative flex-1 py-2 px-2.5 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer z-10 ${
-                  ledgerTab === 'earnings' ? 'text-emerald-900 font-black' : 'text-slate-600 hover:text-emerald-700'
+                className={`relative flex-1 py-2.5 px-2 rounded-xl text-xs sm:text-sm font-bold transition flex items-center justify-center gap-1 cursor-pointer z-10 min-h-[40px] ${
+                  ledgerTab === 'earnings' ? 'text-emerald-500 font-extrabold' : 'text-[var(--text-muted)] hover:text-emerald-500'
                 }`}
               >
                 {ledgerTab === 'earnings' && (
                   <motion.div
                     layoutId="ledgerTabIndicator"
-                    className="absolute inset-0 bg-white rounded-xl shadow-2xs border border-emerald-200/60"
+                    className="absolute inset-0 bg-[var(--card-bg)] rounded-xl shadow-2xs border border-emerald-500/30"
                     transition={{ type: 'spring', stiffness: 400, damping: 35 }}
                   />
                 )}
-                <span className="relative z-10 flex items-center gap-1.5">
-                  <ArrowUpRight className="w-3.5 h-3.5 text-emerald-600 stroke-[2.5]" />
-                  <span>Earnings (+{totalEarnedPoints.toLocaleString()})</span>
+                <span className="relative z-10 flex items-center gap-1">
+                  <ArrowUpRight className="w-3.5 h-3.5 text-emerald-500 stroke-[2.5]" />
+                  <span>+{totalEarnedPoints.toLocaleString()}</span>
                 </span>
               </button>
 
               <button
                 type="button"
                 onClick={() => setLedgerTab('redemptions')}
-                className={`relative flex-1 py-2 px-2.5 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer z-10 ${
-                  ledgerTab === 'redemptions' ? 'text-rose-900 font-black' : 'text-slate-600 hover:text-rose-700'
+                className={`relative flex-1 py-2.5 px-2 rounded-xl text-xs sm:text-sm font-bold transition flex items-center justify-center gap-1 cursor-pointer z-10 min-h-[40px] ${
+                  ledgerTab === 'redemptions' ? 'text-rose-500 font-extrabold' : 'text-[var(--text-muted)] hover:text-rose-500'
                 }`}
               >
                 {ledgerTab === 'redemptions' && (
                   <motion.div
                     layoutId="ledgerTabIndicator"
-                    className="absolute inset-0 bg-white rounded-xl shadow-2xs border border-rose-200/60"
+                    className="absolute inset-0 bg-[var(--card-bg)] rounded-xl shadow-2xs border border-rose-500/30"
                     transition={{ type: 'spring', stiffness: 400, damping: 35 }}
                   />
                 )}
-                <span className="relative z-10 flex items-center gap-1.5">
-                  <ArrowDownLeft className="w-3.5 h-3.5 text-rose-600 stroke-[2.5]" />
-                  <span>Redemptions (-{totalSpentPoints.toLocaleString()})</span>
+                <span className="relative z-10 flex items-center gap-1">
+                  <ArrowDownLeft className="w-3.5 h-3.5 text-rose-500 stroke-[2.5]" />
+                  <span>-{totalSpentPoints.toLocaleString()}</span>
                 </span>
               </button>
             </div>
@@ -1085,25 +1089,22 @@ export function RewardsView() {
                   initial={{ opacity: 0, y: 4 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -4 }}
-                  className="p-4 rounded-2xl bg-emerald-50/60 border border-emerald-200/70 space-y-3"
+                  className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/25 space-y-3"
                 >
                   <div className="flex items-start justify-between">
                     <div>
-                      <span className="text-[10px] font-black uppercase tracking-wider text-emerald-800 block">
+                      <span className="text-xs font-extrabold uppercase tracking-wider text-emerald-500 block">
                         Total Points Earned
                       </span>
-                      <div className="flex items-baseline gap-2 mt-0.5">
-                        <span className="text-2xl font-extrabold text-emerald-800 font-heading">
+                      <div className="flex items-baseline gap-2 mt-1">
+                        <span className="text-2xl font-extrabold text-emerald-500 font-mono">
                           +{totalEarnedPoints.toLocaleString()} pts
                         </span>
-                        <span className="text-xs text-emerald-700 font-semibold">
+                        <span className="text-xs text-[var(--text-muted)] font-semibold">
                           from {earningsTransactions.length} activities
                         </span>
                       </div>
                     </div>
-                    <span className="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-black">
-                      ⚡ Active Growth
-                    </span>
                   </div>
 
                   {earningsBreakdown.length > 0 && (
@@ -1111,27 +1112,27 @@ export function RewardsView() {
                       {earningsBreakdown.map((item, idx) => (
                         <div
                           key={idx}
-                          className="px-2.5 py-1 rounded-xl bg-white border border-emerald-200/70 text-[11px] font-bold text-slate-800 flex items-center gap-1 shadow-2xs"
+                          className="px-2.5 py-1 rounded-xl bg-[var(--card-bg)] border border-[var(--card-border)] text-xs font-bold text-[var(--text)] flex items-center gap-1.5 shadow-2xs"
                         >
                           <span>{item.icon}</span>
                           <span>{item.label}:</span>
-                          <span className="text-emerald-700 font-black">+{item.points}</span>
+                          <span className="text-emerald-500 font-mono font-bold">+{item.points}</span>
                         </div>
                       ))}
                     </div>
                   )}
 
                   {/* Quick Simulation Buttons */}
-                  <div className="pt-2 border-t border-emerald-200/50 space-y-1.5">
-                    <span className="text-[10px] font-black uppercase tracking-wider text-slate-500 block">
-                      Quick Care Points Simulator (Real-Time Counter):
+                  <div className="pt-2 border-t border-emerald-500/20 space-y-2">
+                    <span className="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)] block">
+                      Quick Care Points Log:
                     </span>
                     <div className="grid grid-cols-3 gap-2">
                       <button
                         type="button"
                         disabled={isTestingEarn}
                         onClick={() => handleSimulateCareBonus('WALK', 30, `Logged 30m brisk walk with ${activePet.name}`)}
-                        className="p-2 rounded-xl bg-white border border-emerald-200 hover:border-emerald-400 text-slate-800 text-[11px] font-bold flex items-center justify-center gap-1 shadow-2xs hover:bg-emerald-50 transition cursor-pointer active:scale-95"
+                        className="p-2.5 rounded-xl bg-[var(--card-bg)] border border-[var(--card-border)] text-[var(--text)] text-xs font-bold flex items-center justify-center gap-1 shadow-2xs transition cursor-pointer active:scale-95 min-h-[40px]"
                       >
                         <span>🦮 +30 Walk</span>
                       </button>
@@ -1139,7 +1140,7 @@ export function RewardsView() {
                         type="button"
                         disabled={isTestingEarn}
                         onClick={() => handleSimulateCareBonus('GROOMING', 25, `Paw & coat grooming for ${activePet.name}`)}
-                        className="p-2 rounded-xl bg-white border border-pink-200 hover:border-pink-400 text-slate-800 text-[11px] font-bold flex items-center justify-center gap-1 shadow-2xs hover:bg-pink-50 transition cursor-pointer active:scale-95"
+                        className="p-2.5 rounded-xl bg-[var(--card-bg)] border border-[var(--card-border)] text-[var(--text)] text-xs font-bold flex items-center justify-center gap-1 shadow-2xs transition cursor-pointer active:scale-95 min-h-[40px]"
                       >
                         <span>✂️ +25 Groom</span>
                       </button>
@@ -1147,7 +1148,7 @@ export function RewardsView() {
                         type="button"
                         disabled={isTestingEarn}
                         onClick={() => handleSimulateCareBonus('HEALTH_CHECK', 40, `Clinical vitals check for ${activePet.name}`)}
-                        className="p-2 rounded-xl bg-white border border-amber-200 hover:border-amber-400 text-slate-800 text-[11px] font-bold flex items-center justify-center gap-1 shadow-2xs hover:bg-amber-50 transition cursor-pointer active:scale-95"
+                        className="p-2.5 rounded-xl bg-[var(--card-bg)] border border-[var(--card-border)] text-[var(--text)] text-xs font-bold flex items-center justify-center gap-1 shadow-2xs transition cursor-pointer active:scale-95 min-h-[40px]"
                       >
                         <span>🩺 +40 Health</span>
                       </button>
@@ -1162,35 +1163,32 @@ export function RewardsView() {
                   initial={{ opacity: 0, y: 4 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -4 }}
-                  className="p-4 rounded-2xl bg-rose-50/60 border border-rose-200/70 space-y-3"
+                  className="p-4 rounded-2xl bg-rose-500/10 border border-rose-500/25 space-y-3"
                 >
                   <div className="flex items-start justify-between">
                     <div>
-                      <span className="text-[10px] font-black uppercase tracking-wider text-rose-800 block">
+                      <span className="text-xs font-extrabold uppercase tracking-wider text-rose-500 block">
                         Total Points Redeemed
                       </span>
-                      <div className="flex items-baseline gap-2 mt-0.5">
-                        <span className="text-2xl font-extrabold text-rose-800 font-heading">
+                      <div className="flex items-baseline gap-2 mt-1">
+                        <span className="text-2xl font-extrabold text-rose-500 font-mono">
                           -{totalSpentPoints.toLocaleString()} pts
                         </span>
-                        <span className="text-xs text-rose-700 font-semibold">
+                        <span className="text-xs text-[var(--text-muted)] font-semibold">
                           for {redemptionsTransactions.length} vouchers
                         </span>
                       </div>
                     </div>
-                    <span className="px-2.5 py-1 rounded-full bg-rose-100 text-rose-800 text-[10px] font-black">
-                      🎫 Perks Claimed
-                    </span>
                   </div>
 
-                  <div className="pt-2 border-t border-rose-200/50 flex items-center justify-between">
-                    <span className="text-[11px] text-slate-600">
-                      Want to redeem more clinical perks?
+                  <div className="pt-2 border-t border-rose-500/20 flex items-center justify-between gap-2">
+                    <span className="text-xs text-[var(--text-muted)]">
+                      Want to redeem more perks?
                     </span>
                     <button
                       type="button"
                       onClick={() => setViewMode('catalog')}
-                      className="px-3 py-1.5 rounded-xl bg-[var(--primary)] text-white text-xs font-bold hover:brightness-110 shadow-2xs transition flex items-center gap-1 cursor-pointer"
+                      className="px-3.5 py-2 rounded-xl bg-[var(--primary)] text-white text-xs font-bold hover:brightness-110 shadow-2xs transition flex items-center gap-1 cursor-pointer min-h-[38px]"
                     >
                       <span>Explore Catalog</span>
                       <ArrowRight className="w-3.5 h-3.5" />
@@ -1205,20 +1203,20 @@ export function RewardsView() {
                   initial={{ opacity: 0, y: 4 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -4 }}
-                  className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-2"
+                  className="p-4 rounded-2xl bg-[var(--background-alt)] border border-[var(--card-border)] space-y-2.5"
                 >
-                  <div className="flex items-center justify-between text-xs font-bold text-slate-700">
+                  <div className="flex items-center justify-between text-xs sm:text-sm font-bold text-[var(--text)]">
                     <span className="flex items-center gap-1.5">
                       <BarChart3 className="w-4 h-4 text-[var(--primary)]" />
-                      <span>Ledger Balance Distribution</span>
+                      <span>Ledger Distribution</span>
                     </span>
-                    <span className="text-[11px] text-slate-500">
+                    <span className="text-xs font-mono text-[var(--text-muted)]">
                       {transactions.length} Records
                     </span>
                   </div>
 
-                  <div className="space-y-1">
-                    <div className="h-2 w-full bg-slate-200 rounded-full overflow-hidden flex">
+                  <div className="space-y-1.5">
+                    <div className="h-2.5 w-full bg-[var(--card-border)] rounded-full overflow-hidden flex">
                       <div
                         className="bg-emerald-500 h-full transition-all"
                         style={{
@@ -1240,9 +1238,9 @@ export function RewardsView() {
                         }}
                       />
                     </div>
-                    <div className="flex items-center justify-between text-[10px] font-bold text-slate-500">
-                      <span className="text-emerald-700">+{totalEarnedPoints.toLocaleString()} Earned</span>
-                      <span className="text-rose-700">-{totalSpentPoints.toLocaleString()} Redeemed</span>
+                    <div className="flex items-center justify-between text-xs font-mono font-bold text-[var(--text-muted)]">
+                      <span className="text-emerald-500">+{totalEarnedPoints.toLocaleString()} Earned</span>
+                      <span className="text-rose-500">-{totalSpentPoints.toLocaleString()} Redeemed</span>
                     </div>
                   </div>
                 </motion.div>
@@ -1251,21 +1249,21 @@ export function RewardsView() {
 
             {/* Search Input */}
             <div className="relative w-full">
-              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <Search className="w-4 h-4 text-[var(--text-muted)] absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={txSearchQuery}
                 onChange={(e) => setTxSearchQuery(e.target.value)}
                 placeholder="Search transactions by title, code, or source..."
-                className="w-full pl-8 pr-8 py-2 text-xs rounded-xl bg-slate-50 border border-slate-200/90 focus:outline-none focus:ring-2 focus:ring-[var(--primary)] focus:bg-white transition"
+                className="w-full pl-10 pr-10 py-3 text-sm rounded-xl bg-[var(--background-alt)] border border-[var(--card-border)] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)] transition min-h-[44px]"
               />
               {txSearchQuery && (
                 <button
                   type="button"
                   onClick={() => setTxSearchQuery('')}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-0.5"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text)] p-1 cursor-pointer"
                 >
-                  <X className="w-3.5 h-3.5" />
+                  <X className="w-4 h-4" />
                 </button>
               )}
             </div>
@@ -1273,21 +1271,39 @@ export function RewardsView() {
 
           {/* Transaction Items */}
           <div className="space-y-2.5">
-            {displayedTransactions.length === 0 ? (
-              <div className="p-10 text-center bg-white rounded-3xl border border-slate-200/90 space-y-3 shadow-2xs">
+            {isLoadingTxs ? (
+              <div className="space-y-2.5" aria-label="Loading transactions">
+                {[1, 2, 3].map((item) => (
+                  <div
+                    key={item}
+                    className="surface-textured p-4 rounded-3xl bg-[var(--card-bg)] border border-[var(--card-border)] flex items-center justify-between gap-3"
+                  >
+                    <div className="flex items-center gap-3 flex-1 min-w-0">
+                      <div className="skeleton-shimmer w-11 h-11 rounded-2xl shrink-0" />
+                      <div className="space-y-1.5 flex-1">
+                        <div className="skeleton-shimmer h-4 w-40 rounded-md" />
+                        <div className="skeleton-shimmer h-3 w-28 rounded" />
+                      </div>
+                    </div>
+                    <div className="skeleton-shimmer h-5 w-16 rounded-lg shrink-0" />
+                  </div>
+                ))}
+              </div>
+            ) : displayedTransactions.length === 0 ? (
+              <div className="surface-textured p-10 text-center bg-[var(--card-bg)] rounded-3xl border border-[var(--card-border)] space-y-3 shadow-2xs">
                 <div
                   className={`w-14 h-14 mx-auto rounded-2xl flex items-center justify-center text-2xl ${
                     ledgerTab === 'earnings'
-                      ? 'bg-emerald-50 text-emerald-600'
+                      ? 'bg-emerald-500/15 text-emerald-500'
                       : ledgerTab === 'redemptions'
-                      ? 'bg-rose-50 text-rose-600'
-                      : 'bg-amber-50 text-amber-600'
+                      ? 'bg-rose-500/15 text-rose-500'
+                      : 'bg-amber-500/15 text-amber-500'
                   }`}
                 >
                   {ledgerTab === 'earnings' ? '📈' : ledgerTab === 'redemptions' ? '🎫' : '🪙'}
                 </div>
 
-                <h4 className="font-heading font-bold text-sm text-slate-900">
+                <h4 className="font-display font-bold text-base text-[var(--text)]">
                   {txSearchQuery
                     ? 'No matching transactions'
                     : ledgerTab === 'earnings'
@@ -1297,7 +1313,7 @@ export function RewardsView() {
                     : 'No transactions recorded'}
                 </h4>
 
-                <p className="text-xs text-slate-500 max-w-xs mx-auto">
+                <p className="text-xs sm:text-sm text-[var(--text-muted)] max-w-xs mx-auto">
                   {txSearchQuery
                     ? 'Try clearing the search box to see all entries.'
                     : 'Log pet care routines or check in daily to record verified point transactions.'}
@@ -1322,18 +1338,14 @@ export function RewardsView() {
                   return (
                     <div
                       key={tx.transactionId}
-                      className={`p-3.5 sm:p-4 rounded-3xl bg-white border transition shadow-2xs flex items-center justify-between gap-3 ${
-                        isEarn
-                          ? 'border-slate-200/90 hover:border-emerald-300'
-                          : 'border-slate-200/90 hover:border-rose-300'
-                      }`}
+                      className="surface-textured p-4 rounded-3xl bg-[var(--card-bg)] border border-[var(--card-border)] transition shadow-2xs flex items-center justify-between gap-3"
                     >
                       <div className="flex items-center gap-3 min-w-0">
                         <div
-                          className={`w-10 h-10 rounded-2xl flex items-center justify-center text-lg font-bold shrink-0 border ${
+                          className={`w-11 h-11 rounded-2xl flex items-center justify-center text-lg font-bold shrink-0 border ${
                             isEarn
-                              ? 'bg-emerald-50 text-emerald-700 border-emerald-200/70'
-                              : 'bg-rose-50 text-rose-700 border-rose-200/70'
+                              ? 'bg-emerald-500/15 text-emerald-500 border-emerald-500/25'
+                              : 'bg-rose-500/15 text-rose-500 border-rose-500/25'
                           }`}
                         >
                           {sourceDetails.icon}
@@ -1342,30 +1354,30 @@ export function RewardsView() {
                         <div className="min-w-0">
                           <div className="flex items-center gap-1.5 flex-wrap">
                             <span
-                              className={`text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md border ${sourceDetails.badgeBg}`}
+                              className={`text-xs font-bold uppercase tracking-wider px-2 py-0.5 rounded-md border ${sourceDetails.badgeBg}`}
                             >
                               {sourceDetails.label}
                             </span>
-                            <span className="text-[10px] text-slate-400 font-medium">
+                            <span className="text-xs font-mono text-[var(--text-muted)] font-medium">
                               {formattedDate} • {formattedTime}
                             </span>
                           </div>
 
-                          <h4 className="text-xs font-bold text-slate-900 mt-1 truncate">
+                          <h4 className="text-sm font-bold text-[var(--text)] mt-1 truncate">
                             {tx.description || `${tx.source} Activity`}
                           </h4>
 
-                          <div className="text-[10px] text-slate-400 mt-0.5 flex items-center gap-1.5 flex-wrap">
-                            <span className="font-mono text-slate-400">
+                          <div className="text-xs text-[var(--text-muted)] mt-0.5 flex items-center gap-2 flex-wrap">
+                            <span className="font-mono">
                               ID: {tx.transactionId.slice(-8)}
                             </span>
                             {!isEarn && (
                               <button
                                 type="button"
                                 onClick={() => handleViewTransactionVoucher(tx)}
-                                className="text-[10px] font-bold text-[var(--primary)] hover:underline ml-1 cursor-pointer flex items-center gap-0.5"
+                                className="text-xs font-bold text-[var(--primary)] hover:underline cursor-pointer flex items-center gap-1"
                               >
-                                <Ticket className="w-3 h-3" />
+                                <Ticket className="w-3.5 h-3.5" />
                                 <span>Show Barcode</span>
                               </button>
                             )}
@@ -1375,13 +1387,13 @@ export function RewardsView() {
 
                       <div className="text-right shrink-0">
                         <span
-                          className={`text-sm sm:text-base font-black block font-heading ${
-                            isEarn ? 'text-emerald-600' : 'text-rose-600'
+                          className={`text-sm sm:text-base font-extrabold block font-mono ${
+                            isEarn ? 'text-emerald-500' : 'text-rose-500'
                           }`}
                         >
                           {isEarn ? `+${tx.points}` : tx.points} pts
                         </span>
-                        <span className="text-[10px] text-slate-400 block font-medium mt-0.5">
+                        <span className="text-xs font-mono text-[var(--text-muted)] block font-medium mt-0.5">
                           Bal: {(tx.balanceAfter ?? currentPoints).toLocaleString()}
                         </span>
                       </div>
@@ -1396,48 +1408,48 @@ export function RewardsView() {
 
       {/* 6. REDEMPTION CONFIRMATION MODAL */}
       {isConfirmingRedeem && selectedReward && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-150">
-          <div className="bg-white rounded-3xl max-w-sm w-full p-6 space-y-4 shadow-2xl border border-slate-100 animate-in zoom-in-95 duration-150">
-            <div className="w-12 h-12 rounded-2xl bg-orange-100 text-[var(--primary)] flex items-center justify-center text-xl mx-auto">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-xs animate-in fade-in duration-150">
+          <div className="surface-textured bg-[var(--card-bg)] rounded-3xl max-w-sm w-full p-6 space-y-4 shadow-2xl border border-[var(--card-border)] animate-in zoom-in-95 duration-150">
+            <div className="w-12 h-12 rounded-2xl bg-[var(--primary)]/15 text-[var(--primary)] flex items-center justify-center text-2xl mx-auto">
               🎁
             </div>
 
             <div className="text-center space-y-1">
-              <h3 className="font-heading font-black text-base text-slate-900">
+              <h3 className="font-display font-bold text-lg text-[var(--text)]">
                 Confirm Voucher Redemption
               </h3>
-              <p className="text-xs text-slate-600">
-                You are redeeming <strong>"{selectedReward.title}"</strong>.
+              <p className="text-xs sm:text-sm text-[var(--text-muted)]">
+                You are redeeming <strong className="text-[var(--text)]">"{selectedReward.title}"</strong>.
               </p>
             </div>
 
-            <div className="p-3.5 bg-slate-50 rounded-2xl border border-slate-100 text-xs space-y-2 text-slate-600">
+            <div className="p-3.5 bg-[var(--background-alt)] rounded-2xl border border-[var(--card-border)] text-xs sm:text-sm space-y-2 text-[var(--text-muted)]">
               <div className="flex justify-between">
                 <span>Voucher Cost:</span>
-                <strong className="text-slate-900">{selectedReward.pointsCost.toLocaleString()} PAW PTS</strong>
+                <strong className="font-mono text-[var(--text)]">{selectedReward.pointsCost.toLocaleString()} PAW PTS</strong>
               </div>
               <div className="flex justify-between">
                 <span>Current Balance:</span>
-                <span className="text-slate-900">{currentPoints.toLocaleString()} pts</span>
+                <span className="font-mono text-[var(--text)]">{currentPoints.toLocaleString()} pts</span>
               </div>
-              <div className="flex justify-between pt-1.5 border-t border-slate-200/70 font-bold text-[var(--primary)]">
+              <div className="flex justify-between pt-1.5 border-t border-[var(--card-border)] font-bold text-[var(--primary)]">
                 <span>Remaining Balance:</span>
-                <span>{(currentPoints - selectedReward.pointsCost).toLocaleString()} pts</span>
+                <span className="font-mono">{(currentPoints - selectedReward.pointsCost).toLocaleString()} pts</span>
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-2 pt-1">
+            <div className="grid grid-cols-2 gap-2.5 pt-1">
               <button
                 type="button"
                 onClick={() => setIsConfirmingRedeem(false)}
-                className="py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition cursor-pointer"
+                className="py-3 rounded-xl bg-[var(--background-alt)] border border-[var(--card-border)] text-[var(--text)] text-xs sm:text-sm font-bold transition cursor-pointer min-h-[44px]"
               >
                 Cancel
               </button>
               <button
                 type="button"
                 onClick={confirmRedemption}
-                className="py-2.5 rounded-xl bg-[var(--primary)] hover:brightness-110 text-white text-xs font-bold transition shadow-sm active:scale-95 cursor-pointer"
+                className="py-3 rounded-xl bg-[var(--primary)] hover:brightness-110 text-white text-xs sm:text-sm font-bold transition shadow-sm active:scale-95 cursor-pointer min-h-[44px]"
               >
                 Confirm &amp; Unlock
               </button>
@@ -1448,33 +1460,33 @@ export function RewardsView() {
 
       {/* 7. VOUCHER & BARCODE PRESENTATION MODAL */}
       {viewingVoucher && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-150">
-          <div className="bg-white rounded-3xl max-w-sm w-full p-6 space-y-4 shadow-2xl border border-slate-100 animate-in zoom-in-95 duration-150">
-            <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-              <div className="flex items-center gap-1.5 text-emerald-700 text-xs font-bold">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-xs animate-in fade-in duration-150">
+          <div className="surface-textured bg-[var(--card-bg)] rounded-3xl max-w-sm w-full p-6 space-y-4 shadow-2xl border border-[var(--card-border)] animate-in zoom-in-95 duration-150">
+            <div className="flex items-center justify-between pb-2.5 border-b border-[var(--card-border)]">
+              <div className="flex items-center gap-1.5 text-emerald-500 text-xs sm:text-sm font-bold">
                 <CheckCircle2 className="w-4 h-4" />
                 <span>Verified Clinical Voucher</span>
               </div>
               <button
                 type="button"
                 onClick={() => setViewingVoucher(null)}
-                className="p-1 rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition cursor-pointer"
+                className="p-2 rounded-full text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--background-alt)] transition cursor-pointer min-w-[36px] min-h-[36px] flex items-center justify-center"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
             <div className="text-center space-y-1">
-              <h3 className="font-heading font-bold text-sm text-slate-900">
+              <h3 className="font-display font-bold text-base sm:text-lg text-[var(--text)]">
                 {viewingVoucher.title}
               </h3>
-              <p className="text-[11px] text-slate-500">
-                Present this barcode or alphanumeric voucher at clinic reception
+              <p className="text-xs text-[var(--text-muted)]">
+                Present this barcode or code at clinic reception
               </p>
             </div>
 
-            {/* Crisp Simulated Barcode */}
-            <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200 flex flex-col items-center justify-center space-y-2">
+            {/* Crisp Simulated Barcode (kept light paper surface for scanner contrast) */}
+            <div className="p-4 bg-white rounded-2xl border border-slate-200 flex flex-col items-center justify-center space-y-2">
               <div className="flex items-center justify-center gap-[2.5px] h-12 w-48 overflow-hidden">
                 {[4, 2, 5, 1, 3, 5, 2, 6, 3, 2, 5, 1, 4, 3, 6, 2, 4, 1, 5, 2, 6, 3, 2, 4, 5, 1, 3, 6, 2].map(
                   (h, i) => (
@@ -1489,30 +1501,30 @@ export function RewardsView() {
                   )
                 )}
               </div>
-              <span className="font-mono font-extrabold text-sm text-slate-800 tracking-wider">
+              <span className="font-mono font-extrabold text-sm text-slate-900 tracking-wider">
                 {viewingVoucher.code}
               </span>
             </div>
 
-            <div className="flex items-center justify-between text-xs text-slate-500 px-1">
+            <div className="flex items-center justify-between text-xs font-mono text-[var(--text-muted)] px-1">
               <span>Redeemed: {viewingVoucher.redeemedAt}</span>
               <span>Cost: {viewingVoucher.pointsSpent.toLocaleString()} pts</span>
             </div>
 
-            <div className="grid grid-cols-2 gap-2 pt-1">
+            <div className="grid grid-cols-2 gap-2.5 pt-1">
               <button
                 type="button"
                 onClick={() => handleCopy(viewingVoucher.code)}
-                className="py-2.5 rounded-xl bg-slate-900 hover:bg-black text-white text-xs font-bold flex items-center justify-center gap-1.5 transition active:scale-95 cursor-pointer"
+                className="py-3 rounded-xl bg-[var(--primary)] hover:opacity-90 text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 transition active:scale-95 cursor-pointer min-h-[44px]"
               >
                 {copiedCode === viewingVoucher.code ? (
                   <>
-                    <Check className="w-3.5 h-3.5 text-emerald-400" />
+                    <Check className="w-4 h-4 text-emerald-200" />
                     <span>Copied!</span>
                   </>
                 ) : (
                   <>
-                    <Copy className="w-3.5 h-3.5" />
+                    <Copy className="w-4 h-4" />
                     <span>Copy Code</span>
                   </>
                 )}
@@ -1521,7 +1533,7 @@ export function RewardsView() {
               <button
                 type="button"
                 onClick={() => setViewingVoucher(null)}
-                className="py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold transition cursor-pointer"
+                className="py-3 rounded-xl bg-[var(--background-alt)] border border-[var(--card-border)] text-[var(--text)] text-xs sm:text-sm font-bold transition cursor-pointer min-h-[44px]"
               >
                 Done
               </button>

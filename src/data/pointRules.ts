@@ -171,6 +171,14 @@ export const POINT_RULES: Record<string, PointRule> = {
     icon: '🏆',
     category: 'engagement',
     description: 'Claiming a daily target mission in the Rewards Hub'
+  },
+  WELCOME_BONUS: {
+    activityType: 'WELCOME_BONUS',
+    points: 100,
+    label: 'Welcome Onboarding Bonus',
+    icon: '🎁',
+    category: 'engagement',
+    description: 'One-time welcome bonus for registering your account and companion'
   }
 };
 

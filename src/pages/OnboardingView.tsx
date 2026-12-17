@@ -63,10 +63,10 @@ export function OnboardingView({ initialStep }: { initialStep?: number }) {
   const [allergies, setAllergies] = useState('');
 
   useEffect(() => {
-    if (savedStep && savedStep !== step) {
+    if (!initialStep && savedStep && savedStep !== step) {
       setStep(savedStep);
     }
-  }, [savedStep]);
+  }, [initialStep, savedStep]);
 
   // Synchronize state when userProfile or currentUser is loaded/asynchronously populated
   useEffect(() => {

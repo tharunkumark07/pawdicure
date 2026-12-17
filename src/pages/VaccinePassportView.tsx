@@ -20,16 +20,21 @@ import {
   ChevronUp,
   FlaskConical,
   ExternalLink,
-  History
+  History,
+  Printer,
+  Download
 } from 'lucide-react';
 
 import { calculateNextDueDate } from '../lib/vaccinationService';
 import { EmptyState } from '../components/ui/EmptyState';
+import { MedicalReportModal } from '../components/MedicalReportModal';
+import { BlurImage } from '../components/ui/BlurImage';
 
 export function VaccinePassportView() {
   const { activePet, householdData, navigate, verifyVaccine } = useApp();
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [isVerifying, setIsVerifying] = useState<string | null>(null);
+  const [isReportOpen, setIsReportOpen] = useState(false);
   
   const petHistory = (householdData.vaccinationHistory || []).filter(v => v.petId === activePet.id);
   const completedVaccines = petHistory.filter(v => v.completed).sort((a, b) => new Date(b.administeredDate || 0).getTime() - new Date(a.administeredDate || 0).getTime());
@@ -77,8 +82,14 @@ export function VaccinePassportView() {
           <h1 className="font-heading font-black text-xl text-[var(--text)]">Vaccine Passport</h1>
           <p className="text-[10px] font-bold text-[var(--text-muted)] opacity-60 uppercase tracking-widest">Clinical Record V2.0</p>
         </div>
-        <button className="p-2 rounded-full bg-[var(--card-bg)]/80 backdrop-blur-sm border border-[var(--card-border)] text-[var(--text-muted)] shadow-sm">
-          <QrCode className="w-5 h-5" />
+        <button
+          type="button"
+          onClick={() => setIsReportOpen(true)}
+          className="min-h-[42px] px-3.5 py-2 rounded-full bg-[var(--card-bg)] border border-[var(--card-border)] text-[var(--text)] hover:border-[var(--primary)]/40 text-xs font-bold shadow-sm flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition"
+          title="Export formatted printable report"
+        >
+          <Printer className="w-4 h-4 text-[var(--primary)]" />
+          <span>Export Report</span>
         </button>
       </div>
 
@@ -107,7 +118,7 @@ export function VaccinePassportView() {
               <p className="text-xs text-slate-400 font-medium">{activePet.breed} • {activePet.gender}</p>
             </div>
             <div className="w-20 h-20 rounded-2xl border-2 border-slate-600 p-1 bg-slate-800 overflow-hidden shadow-inner relative group">
-              <img src={activePet.avatarUrl} alt={activePet.name} className="w-full h-full object-cover rounded-xl" />
+              <BlurImage src={activePet.avatarUrl} alt={activePet.name} className="w-full h-full object-cover rounded-xl" />
               <div className="absolute inset-0 bg-emerald-500/20 opacity-0 group-hover:opacity-100 transition-opacity" />
             </div>
           </div>
@@ -276,7 +287,7 @@ export function VaccinePassportView() {
                         title="Verify Record"
                       >
                         {isVerifying === v.id ? (
-                          <div className="w-3.5 h-3.5 border-2 border-emerald-600 border-t-transparent rounded-full animate-spin" />
+                          <div className="skeleton-shimmer w-10 h-3.5 rounded-md" aria-label="Verifying record" />
                         ) : (
                           <ShieldCheck className="w-3.5 h-3.5" />
                         )}
@@ -355,9 +366,16 @@ export function VaccinePassportView() {
                           </div>
                         </div>
 
-                        <button className="w-full py-2 bg-[var(--text)] text-[var(--background)] rounded-xl text-[10px] font-black uppercase tracking-widest flex items-center justify-center gap-2 hover:opacity-90 transition">
-                          <ExternalLink className="w-3 h-3" />
-                          <span>View Official Certificate</span>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setIsReportOpen(true);
+                          }}
+                          className="w-full py-2.5 min-h-[40px] bg-[var(--text)] text-[var(--background)] rounded-xl text-xs font-bold flex items-center justify-center gap-2 hover:opacity-90 transition cursor-pointer"
+                        >
+                          <ExternalLink className="w-3.5 h-3.5" />
+                          <span>View Official Certificate &amp; Print</span>
                         </button>
                       </div>
                     </motion.div>
@@ -414,6 +432,27 @@ export function VaccinePassportView() {
         </div>
       )}
 
+      {/* Export Printable Vaccine Passport & Medical History Card */}
+      <div className="bg-[var(--card-bg)] rounded-3xl p-5 border border-[var(--card-border)] shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="space-y-1">
+          <h3 className="font-heading font-bold text-base text-[var(--text)]">
+            Printable Vaccine Passport &amp; Medical Report
+          </h3>
+          <p className="text-xs sm:text-sm text-[var(--text-muted)] leading-relaxed">
+            Generate a formatted clinical document with {activePet.name}&apos;s immunizations, medications, allergies, and vet visit history for boarding, travel, or clinic visits.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setIsReportOpen(true)}
+          className="min-h-[44px] px-4 py-2.5 rounded-2xl bg-[var(--primary)] text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-2 hover:opacity-95 transition shadow-xs whitespace-nowrap shrink-0 cursor-pointer"
+        >
+          <Download className="w-4 h-4" />
+          <span>Export / Print Report</span>
+        </button>
+      </div>
+
       {/* Footer Disclaimer */}
       <div className="px-4 py-6 bg-[var(--background-alt)] rounded-[2rem] border border-[var(--card-border)]">
         <div className="flex items-start gap-3">
@@ -423,6 +462,11 @@ export function VaccinePassportView() {
           </p>
         </div>
       </div>
+
+      <MedicalReportModal
+        isOpen={isReportOpen}
+        onClose={() => setIsReportOpen(false)}
+      />
     </div>
   );
 }

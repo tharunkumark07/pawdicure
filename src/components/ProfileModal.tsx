@@ -1,6 +1,8 @@
 import { Pet, HouseholdData } from '../types';
-import { User, ShieldCheck, Phone, Mail, MapPin, X, PlusCircle, Cloud } from 'lucide-react';
+import { User, ShieldCheck, Phone, Mail, MapPin, X, PlusCircle, Cloud, LogOut } from 'lucide-react';
 import { motion } from 'motion/react';
+import { useApp } from '../context/AppContext';
+import { BlurImage } from './ui/BlurImage';
 
 interface ProfileModalProps {
   isOpen: boolean;
@@ -19,6 +21,7 @@ export function ProfileModal({
   onOpenSync,
   onOpenAddPet,
 }: ProfileModalProps) {
+  const { logoutUserWithFirebase } = useApp();
   if (!isOpen) return null;
 
   return (
@@ -55,7 +58,7 @@ export function ProfileModal({
 
         {/* Primary Pet Badge */}
         <div className="mt-4 p-4 rounded-3xl bg-slate-50 border border-slate-100 flex items-center gap-3.5">
-          <img
+          <BlurImage
             src={activePet.avatarUrl}
             alt={activePet.name}
             className="w-16 h-16 rounded-2xl object-cover ring-2 ring-orange-200 shadow-2xs"
@@ -87,34 +90,34 @@ export function ProfileModal({
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 {householdData.userProfile?.avatar ? (
-                  <img
+                  <BlurImage
                     src={householdData.userProfile?.avatar}
-                    alt={householdData.userProfile?.name || "THARUN"}
+                    alt={householdData.userProfile?.name || "Pet Parent"}
                     className="w-8 h-8 rounded-full object-cover"
                   />
                 ) : (
                   <div className="w-8 h-8 rounded-full bg-[var(--primary)]/10 text-[var(--primary)] flex items-center justify-center font-bold text-xs">
-                    {(householdData.userProfile?.name || "T").charAt(0).toUpperCase()}
+                    {(householdData.userProfile?.name || "P").charAt(0).toUpperCase()}
                   </div>
                 )}
                 <div>
-                  <span className="font-bold text-slate-900 block">{householdData.userProfile?.name || "THARUN"}</span>
+                  <span className="font-bold text-slate-900 block">{householdData.userProfile?.name || "Pet Parent"}</span>
                   <span className="text-[10px] text-slate-400">Owner &amp; Admin</span>
                 </div>
               </div>
               <span className="text-[10px] font-bold text-[#ae3115] bg-orange-50 px-2 py-0.5 rounded-full">
-                Pro Member
+                Member
               </span>
             </div>
 
             <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-slate-600 text-[11px]">
               <div className="flex items-center gap-1.5">
                 <Phone className="w-3.5 h-3.5 text-slate-400" />
-                <span>{householdData.userProfile?.phone || "+1 (555) 019-2834"}</span>
+                <span>{householdData.userProfile?.phone || "Not set"}</span>
               </div>
               <div className="flex items-center gap-1.5">
                 <Mail className="w-3.5 h-3.5 text-slate-400" />
-                <span>{householdData.userProfile?.email || "tharun@pawdicure.app"}</span>
+                <span>{householdData.userProfile?.email || "Not set"}</span>
               </div>
             </div>
           </div>
@@ -145,18 +148,30 @@ export function ProfileModal({
           </button>
         </div>
 
-        {/* Add Companion CTA */}
-        <div className="mt-4">
+        {/* Add Companion & Account Login Redirect CTA */}
+        <div className="mt-4 space-y-2.5">
           <button
             type="button"
             onClick={() => {
               onClose();
               onOpenAddPet();
             }}
-            className="w-full py-2.5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold flex items-center justify-center gap-1.5 transition"
+            className="w-full py-2.5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer"
           >
             <PlusCircle className="w-4 h-4" />
             <span>+ Add Another Pet Profile</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={async () => {
+              onClose();
+              await logoutUserWithFirebase();
+            }}
+            className="w-full py-2.5 rounded-2xl bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer"
+          >
+            <LogOut className="w-4 h-4" />
+            <span>Sign Out / Login Page</span>
           </button>
         </div>
       </motion.div>

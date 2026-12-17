@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { AppProvider, useApp } from './context/AppContext';
 import { Header } from './components/Header';
@@ -16,10 +16,11 @@ import { DynamicPetBackground } from './components/DynamicPetBackground';
 import { PushNotificationBanner } from './components/PushNotificationBanner';
 import { PetGuide } from './components/pet-guide/PetGuide';
 import { usePetGuide } from './hooks/usePetGuide';
-import { WelcomeAnimation } from './components/WelcomeAnimation';
 import { BuddyIntro } from './components/BuddyIntro';
 import { PAWdiCURELoading } from './components/PAWdiCURELoading';
+import { MainContentSkeleton } from './components/MainContentSkeleton';
 import { safeStorage, safeSessionStorage } from './lib/safeStorage';
+import { ErrorBoundary } from './components/ErrorBoundary';
 
 // Views
 import { HomeView } from './views/HomeView';
@@ -52,21 +53,33 @@ import { OnboardingView } from './pages/OnboardingView';
 import { BadgesView } from './pages/BadgesView';
 import { VaccinePassportView } from './pages/VaccinePassportView';
 import { RoutinesView } from './pages/RoutinesView';
+import { PetQueryModal } from './components/PetQueryModal';
+import { BuddyAIAssistant } from './components/BuddyAIAssistant';
+import { realtimeAudio } from './lib/realtimeAudio';
 
 import { AffinityPillar } from './types';
 import { SplashAndAuth } from './components/SplashAndAuth';
 import {
-  Search,
   X,
-  ArrowRight,
   Activity,
-  Calendar,
-  Sparkles,
-  MapPin,
-  Users,
-  Compass,
   Award,
+  Utensils,
+  Cpu,
+  Heart,
+  Gift,
+  Home,
 } from 'lucide-react';
+
+
+
+const tabThemeConfig: Record<NavTab | 'home', { name: string; icon: any; gradient: string; iconColor: string; primary: string; rgb: string }> = {
+  home: { name: 'Home', icon: Home, gradient: 'from-amber-500 via-orange-600 to-amber-700', iconColor: 'text-amber-600', primary: '#f59e0b', rgb: '245, 158, 11' },
+  feed: { name: 'Feeding & Nutrition', icon: Utensils, gradient: 'from-amber-500 via-orange-600 to-amber-700', iconColor: 'text-orange-600', primary: '#f97316', rgb: '249, 115, 22' },
+  biometry: { name: 'Biometry & Vitals', icon: Cpu, gradient: 'from-sky-500 via-blue-600 to-indigo-700', iconColor: 'text-blue-600', primary: '#0284c7', rgb: '2, 132, 199' },
+  health: { name: 'Health & Stats', icon: Activity, gradient: 'from-emerald-500 via-teal-600 to-green-700', iconColor: 'text-emerald-600', primary: '#059669', rgb: '5, 150, 105' },
+  bond: { name: 'Relationship & Bond', icon: Heart, gradient: 'from-rose-500 via-pink-600 to-rose-700', iconColor: 'text-rose-600', primary: '#f43f5e', rgb: '244, 63, 94' },
+  rewards: { name: 'Rewards & Perks', icon: Gift, gradient: 'from-purple-500 via-violet-600 to-indigo-800', iconColor: 'text-violet-600', primary: '#7c3aed', rgb: '124, 58, 237' },
+};
 
 function AppContent() {
   const {
@@ -122,11 +135,10 @@ function AppContent() {
     setCharacterId,
   } = usePetGuide();
 
-  // Search state
-  const [searchQuery, setSearchQuery] = useState('');
-  const [searchResults, setSearchResults] = useState<
-    Array<{ title: string; sub: string; route: string }>
-  >([]);
+  // Pet Query & Buddy Assistant state
+  const [petQueryInitial, setPetQueryInitial] = useState('');
+  const [isPetQueryOpen, setIsPetQueryOpen] = useState(false);
+  const [isBuddyOpen, setIsBuddyOpen] = useState(false);
 
   // Modals state
   const [isQuickCareOpen, setIsQuickCareOpen] = useState(false);
@@ -136,32 +148,66 @@ function AppContent() {
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [inspectedPillar, setInspectedPillar] = useState<AffinityPillar | null>(null);
+  const [transitioningTab, setTransitioningTab] = useState<NavTab | null>(null);
+  const [activeTabTheme, setActiveTabTheme] = useState<NavTab | 'home'>('home');
+  const [isTabSkeletonLoading, setIsTabSkeletonLoading] = useState(false);
+
+  const tabNavTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const tabCurtainTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const tabSkeletonTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const isTabSwitchTriggeredRef = useRef(false);
+  const prevAppRouteRef = useRef<string>(currentRoute);
 
   useEffect(() => {
-    // Re-orchestrate flow: After AUTH, decide next stage
-    if (launchStage === 'AUTH' && isAuthenticated) {
-      const isCompleted = onboardingCompleted || safeStorage.getItem('pawdicure_onboarding_completed') === 'true' || currentUser?.isAnonymous;
+    const hasRecoveredPets = Object.keys(householdData.pets || {}).length > 0;
+    const isCompleted =
+      onboardingCompleted ||
+      hasRecoveredPets ||
+      safeStorage.getItem('pawdicure_onboarding_completed') === 'true' ||
+      !!currentUser?.isAnonymous;
+
+    // Re-orchestrate flow: After AUTH or ENTRY, decide next stage
+    if ((launchStage === 'AUTH' || launchStage === 'ENTRY') && isAuthenticated) {
       if (!isCompleted) {
         setLaunchStage('ONBOARDING_PET');
       } else if (isVisible) {
         setLaunchStage('TUTORIAL');
       } else {
         const hasSeenBuddy = safeStorage.getItem('hasSeenBuddyWelcome');
-        if (!hasSeenBuddy) {
+        if (!hasSeenBuddy && !hasRecoveredPets) {
           setLaunchStage('BUDDY_INTRO');
         } else {
           setLaunchStage('APP');
         }
       }
+      return;
     }
-    
+
+    // Safety guard: if recovery confirms existing pets/completed onboarding while on ONBOARDING_PET, continue directly to APP
+    if (launchStage === 'ONBOARDING_PET' && isAuthenticated && isCompleted) {
+      setLaunchStage('APP');
+      if (currentRoute === '/onboarding' || currentRoute === '/onboarding/pet' || currentRoute === '/auth') {
+        navigate('/home', { replace: true });
+      }
+    }
+
     // Auto-transition to APP if tutorial is skipped or finished, or TUTORIAL if visible
     if (launchStage === 'TUTORIAL' && !isVisible) {
       setLaunchStage('APP');
     } else if (launchStage === 'APP' && isVisible) {
       setLaunchStage('TUTORIAL');
     }
-  }, [launchStage, isAuthenticated, onboardingCompleted, isVisible, currentUser]);
+  }, [launchStage, isAuthenticated, onboardingCompleted, householdData.pets, isVisible, currentUser]);
+
+  // Fail-safe: ensure authenticated users never stay locked in AUTH or ENTRY
+  useEffect(() => {
+    if (isAuthenticated && (launchStage === 'AUTH' || launchStage === 'ENTRY')) {
+      const fallbackTimer = setTimeout(() => {
+        setLaunchStage('APP');
+      }, 700);
+      return () => clearTimeout(fallbackTimer);
+    }
+  }, [isAuthenticated, launchStage, setLaunchStage]);
 
   // Listen for global restart tutorial events
   useEffect(() => {
@@ -172,6 +218,22 @@ function AppContent() {
     window.addEventListener('pawdicure_restart_tutorial', handleRestart);
     return () => window.removeEventListener('pawdicure_restart_tutorial', handleRestart);
   }, [restartGuide]);
+
+  // Listen for open settings / pet query events
+  useEffect(() => {
+    const handleOpenSettings = () => setIsSettingsOpen(true);
+    const handleOpenPetQuery = (e: Event) => {
+      const customEvent = e as CustomEvent<{ query?: string }>;
+      setPetQueryInitial(customEvent.detail?.query || '');
+      setIsPetQueryOpen(true);
+    };
+    window.addEventListener('pawdicure-open-settings', handleOpenSettings);
+    window.addEventListener('pawdicure-open-pet-query', handleOpenPetQuery);
+    return () => {
+      window.removeEventListener('pawdicure-open-settings', handleOpenSettings);
+      window.removeEventListener('pawdicure-open-pet-query', handleOpenPetQuery);
+    };
+  }, []);
 
   // One-time login / entrance animation state
   const [showSplashAndAuth, setShowSplashAndAuth] = useState<boolean>(false);
@@ -187,28 +249,85 @@ function AppContent() {
     }
   }, [isAuthenticated, authLoading, currentRoute]);
 
-  // Centralized Route Guard: Ensures users are routed to /auth, /onboarding, or /home correctly
+  // Centralized Route Guard & Logout Cleanup: Ensures modals close and users redirect to /auth cleanly
   useEffect(() => {
     if (authLoading) return;
 
-    const isCompleted = onboardingCompleted || safeStorage.getItem('pawdicure_onboarding_completed') === 'true' || currentUser?.isAnonymous;
+    const isCompleted =
+      onboardingCompleted ||
+      Object.keys(householdData.pets || {}).length > 0 ||
+      safeStorage.getItem('pawdicure_onboarding_completed') === 'true' ||
+      !!currentUser?.isAnonymous;
 
     if (!isAuthenticated || !currentUser) {
+      setIsSettingsOpen(false);
+      setIsProfileOpen(false);
+      setIsCloudSyncOpen(false);
+      setIsQuickCareOpen(false);
+      setIsAddMemoryOpen(false);
+      setIsEmergencyOpen(false);
+      setIsPetQueryOpen(false);
+      setIsBuddyOpen(false);
+      setIsAddPetOpen(false);
+      setTransitioningTab(null);
+      setActiveTabTheme('home');
+
+      if (launchStage !== 'ENTRY' && launchStage !== 'AUTH') {
+        setLaunchStage('AUTH');
+      }
       if (currentRoute !== '/auth') {
         navigate('/auth', { replace: true });
       }
-    } else if (!isCompleted) {
-      if (currentRoute !== '/onboarding') {
+    } else if (!isCompleted && launchStage !== 'ENTRY') {
+      if (currentRoute !== '/onboarding' && currentRoute !== '/onboarding/pet') {
         navigate('/onboarding', { replace: true });
       }
     } else if (isAuthenticated && isCompleted) {
-      if (currentRoute === '/auth' || currentRoute === '/onboarding') {
+      if (currentRoute === '/auth' || currentRoute === '/onboarding' || currentRoute === '/onboarding/pet') {
         navigate('/home', { replace: true });
       }
     }
-  }, [isAuthenticated, onboardingCompleted, authLoading, currentRoute, currentUser]);
+  }, [isAuthenticated, onboardingCompleted, householdData.pets, authLoading, currentRoute, currentUser, launchStage]);
 
-  // Smooth route transition without artificial skeleton delay
+  useEffect(() => {
+    return () => {
+      if (tabNavTimerRef.current) clearTimeout(tabNavTimerRef.current);
+      if (tabCurtainTimerRef.current) clearTimeout(tabCurtainTimerRef.current);
+      if (tabSkeletonTimerRef.current) clearTimeout(tabSkeletonTimerRef.current);
+    };
+  }, []);
+
+  // Show a 1-second skeleton loader when navigating between pages inside the app
+  useEffect(() => {
+    const prevRoute = prevAppRouteRef.current;
+    prevAppRouteRef.current = currentRoute;
+
+    if (prevRoute === currentRoute) return;
+    if (isTabSwitchTriggeredRef.current) {
+      isTabSwitchTriggeredRef.current = false;
+      return;
+    }
+
+    const isInsideApp =
+      isAuthenticated &&
+      onboardingCompleted &&
+      !showSplashAndAuth &&
+      launchStage === 'APP' &&
+      currentRoute !== '/auth' &&
+      currentRoute !== '/onboarding' &&
+      prevRoute !== '/auth' &&
+      prevRoute !== '/onboarding';
+
+    if (!isInsideApp) return;
+
+    if (tabSkeletonTimerRef.current) clearTimeout(tabSkeletonTimerRef.current);
+    setIsTabSkeletonLoading(true);
+    tabSkeletonTimerRef.current = setTimeout(() => {
+      setIsTabSkeletonLoading(false);
+      tabSkeletonTimerRef.current = null;
+    }, 1000);
+  }, [currentRoute, isAuthenticated, onboardingCompleted, showSplashAndAuth, launchStage]);
+
   const getActiveTab = (): NavTab => {
     if (currentRoute === '/feed') return 'feed';
     if (currentRoute === '/biometry' || currentRoute === '/health/biometry') return 'biometry';
@@ -235,111 +354,61 @@ function AppContent() {
   };
 
   const handleSelectTab = (tab: NavTab) => {
-    switch (tab) {
-      case 'home':
-        navigate('/home');
-        break;
-      case 'feed':
-        navigate('/feed');
-        break;
-      case 'biometry':
-        navigate('/biometry');
-        break;
-      case 'health':
-        navigate('/health');
-        break;
-      case 'bond':
-        navigate('/relationship');
-        break;
-      case 'rewards':
-        navigate('/rewards');
-        break;
-    }
-  };
+    const targetRouteMap: Record<NavTab, string> = {
+      home: '/home',
+      feed: '/feed',
+      biometry: '/biometry',
+      health: '/health',
+      bond: '/relationship',
+      rewards: '/rewards',
+    };
 
-  // Search handler matching records and catalog
-  const handleSearchChange = (query: string) => {
-    setSearchQuery(query);
-    const q = query.toLowerCase().trim();
-    if (!q) {
-      setSearchResults([]);
+    const targetRoute = targetRouteMap[tab] || '/home';
+    if (currentRoute === targetRoute && !isTabSkeletonLoading) {
+      setActiveTabTheme(tab);
       return;
     }
 
-    const matches: Array<{ title: string; sub: string; route: string }> = [];
+    if (tabNavTimerRef.current) clearTimeout(tabNavTimerRef.current);
+    if (tabCurtainTimerRef.current) clearTimeout(tabCurtainTimerRef.current);
+    if (tabSkeletonTimerRef.current) clearTimeout(tabSkeletonTimerRef.current);
 
-    // Search in vaccine history
-    (householdData.vaccinationHistory || []).forEach((v) => {
-      if (v.name.toLowerCase().includes(q) || v.status.toLowerCase().includes(q)) {
-        matches.push({
-          title: v.name,
-          sub: `Vaccine • ${v.status}`,
-          route: '/health',
-        });
-      }
-    });
-
-    // Search in medications
-    (householdData.medications || []).forEach((m) => {
-      if (m.name.toLowerCase().includes(q) || m.dose.toLowerCase().includes(q)) {
-        matches.push({
-          title: m.name,
-          sub: `Medication • ${m.dose}`,
-          route: '/health',
-        });
-      }
-    });
-
-    // Search in reminders
-    (householdData.reminders || []).forEach((r) => {
-      if (r.title.toLowerCase().includes(q)) {
-        matches.push({
-          title: r.title,
-          sub: `Reminder • ${r.time} ${r.repeat}`,
-          route: '/reminders',
-        });
-      }
-    });
-
-    // Search in memories
-    (householdData.memories || []).forEach((m) => {
-      if (m.title.toLowerCase().includes(q) || m.desc.toLowerCase().includes(q)) {
-        matches.push({
-          title: m.title,
-          sub: `Memory • ${m.date}`,
-          route: '/memories',
-        });
-      }
-    });
-
-    // Search in store products
-    if (
-      q.includes('food') ||
-      q.includes('salmon') ||
-      q.includes('kibble') ||
-      q.includes('bed') ||
-      q.includes('leash') ||
-      q.includes('treat') ||
-      q.includes('toy')
-    ) {
-      matches.push({
-        title: 'Pet Nutrition & Care Essentials',
-        sub: 'PAWdiCURE Veterinary Store',
-        route: '/store',
-      });
+    if (tab === 'home') {
+      setTransitioningTab(null);
+      setActiveTabTheme('home');
+      isTabSwitchTriggeredRef.current = true;
+      setIsTabSkeletonLoading(true);
+      navigate('/home');
+      tabSkeletonTimerRef.current = setTimeout(() => {
+        setIsTabSkeletonLoading(false);
+        tabSkeletonTimerRef.current = null;
+      }, 1000);
+      return;
     }
 
-    // Search places
-    if (q.includes('park') || q.includes('clinic') || q.includes('vet') || q.includes('cafe')) {
-      matches.push({
-        title: 'Pet-Friendly Parks & Vets',
-        sub: 'Explore Local Map Directory',
-        route: '/explore',
-      });
-    }
+    setTransitioningTab(tab);
+    setActiveTabTheme(tab);
+    setIsTabSkeletonLoading(true);
 
-    setSearchResults(matches);
+    tabNavTimerRef.current = setTimeout(() => {
+      isTabSwitchTriggeredRef.current = true;
+      navigate(targetRoute);
+      tabNavTimerRef.current = null;
+    }, 650);
+
+    tabCurtainTimerRef.current = setTimeout(() => {
+      setTransitioningTab(null);
+      tabCurtainTimerRef.current = null;
+    }, 980);
+
+    // Keep destination skeleton visible for a full 1 second after curtain begins revealing content
+    tabSkeletonTimerRef.current = setTimeout(() => {
+      setIsTabSkeletonLoading(false);
+      tabSkeletonTimerRef.current = null;
+    }, 2050);
   };
+
+
 
   // Quick Action trigger from floating dock
   const handleQuickCareAction = (
@@ -556,14 +625,7 @@ function AppContent() {
     }
 
     if (currentRoute === '/auth') {
-      return (
-        <SplashAndAuth
-          onComplete={() => {
-            setShowSplashAndAuth(false);
-            navigate('/home');
-          }}
-        />
-      );
+      return null;
     }
 
     // Default: HomeView
@@ -571,11 +633,11 @@ function AppContent() {
       <HomeView
         pet={activePet}
         tasks={(householdData.routineTasks || []).filter((t) => !t.petId || t.petId === activePet.id)}
-        streakDays={activePet.streakDays ?? householdData.streakDays ?? 5}
+        streakDays={activePet.streakDays ?? householdData.streakDays ?? 0}
         lastCheckInDate={activePet.lastCheckInDate ?? householdData.lastCheckInDate}
         onDailyCheckIn={performDailyCheckIn}
         onNavigate={(route) => {
-          if (['home', 'feed', 'health', 'bond', 'rewards', 'badges'].includes(route)) {
+          if (['home', 'feed', 'biometry', 'health', 'bond', 'rewards'].includes(route)) {
             handleSelectTab(route as NavTab);
           } else {
             navigate(route.startsWith('/') ? route : '/' + route);
@@ -592,21 +654,23 @@ function AppContent() {
     );
   };
 
-  if (authLoading) {
+  if (
+    (authLoading && launchStage !== 'ENTRY') ||
+    (isAuthenticated && (launchStage === 'AUTH' || launchStage === 'ENTRY'))
+  ) {
     return <PAWdiCURELoading fullscreen={true} route={currentRoute} />;
   }
 
-  const showAppChrome = isAuthenticated && onboardingCompleted && !showSplashAndAuth && currentRoute !== '/auth' && currentRoute !== '/onboarding';
+  const showAppChrome =
+    isAuthenticated &&
+    onboardingCompleted &&
+    !showSplashAndAuth &&
+    currentRoute !== '/auth' &&
+    currentRoute !== '/onboarding' &&
+    currentRoute !== '/onboarding/pet';
 
   return (
-    <motion.div
-      animate={{ 
-        backgroundColor: 'var(--background)',
-        color: 'var(--text)'
-      }}
-      transition={{ duration: 1.5, ease: "easeInOut" }}
-      className="min-h-screen flex flex-col items-center justify-start"
-    >
+    <div className="min-h-screen flex flex-col items-center justify-start bg-[var(--background)] text-[var(--text)] transition-colors duration-500">
       {/* Global Modals */}
       <AddPetModal
         isOpen={isAddPetOpen}
@@ -618,20 +682,28 @@ function AppContent() {
         }}
       />
 
-      {launchStage === 'ENTRY' && <WelcomeAnimation onComplete={() => setLaunchStage('AUTH')} />}
-      {launchStage === 'AUTH' && (
-        <SplashAndAuth onComplete={() => {
-          if (!onboardingCompleted && !currentUser?.isAnonymous) {
-            setLaunchStage('ONBOARDING_PET');
-          } else {
-            const hasSeenBuddy = safeStorage.getItem('hasSeenBuddyWelcome');
-            if (!hasSeenBuddy) {
-              setLaunchStage('BUDDY_INTRO');
+      {!isAuthenticated && (
+        <SplashAndAuth
+          onComplete={(result) => {
+            const hasRecoveredPets = Object.keys(householdData.pets || {}).length > 0;
+            const isDone =
+              result?.onboardingCompleted ??
+              (onboardingCompleted ||
+                hasRecoveredPets ||
+                safeStorage.getItem('pawdicure_onboarding_completed') === 'true' ||
+                !!currentUser?.isAnonymous);
+            if (!isDone) {
+              setLaunchStage('ONBOARDING_PET');
             } else {
-              setLaunchStage('APP');
+              const hasSeenBuddy = safeStorage.getItem('hasSeenBuddyWelcome');
+              if (!hasSeenBuddy && !hasRecoveredPets) {
+                setLaunchStage('BUDDY_INTRO');
+              } else {
+                setLaunchStage('APP');
+              }
             }
-          }
-        }} />
+          }}
+        />
       )}
       {launchStage === 'TUTORIAL' && isVisible && step && (
         <PetGuide 
@@ -657,12 +729,69 @@ function AppContent() {
         />
       )}
 
-      {(launchStage === 'APP' || launchStage === 'TUTORIAL') && (
+      {/* Cinematic Tab Transition Overlay with Smooth Slide & Single Breath Logo */}
+      <AnimatePresence>
+        {transitioningTab && (
+          <motion.div
+            key="tab-transition-curtain"
+            initial={{ x: '100%' }}
+            animate={{ x: '0%' }}
+            exit={{ x: '-100%' }}
+            transition={{ duration: 0.42, ease: [0.22, 1, 0.36, 1] }}
+            className={`fixed inset-0 z-[300] flex flex-col items-center justify-center bg-gradient-to-br ${tabThemeConfig[transitioningTab].gradient} text-white backdrop-blur-2xl will-change-transform shadow-[-20px_0_60px_rgba(0,0,0,0.25)]`}
+          >
+            <div className="relative flex items-center justify-center">
+              {/* Rounded-square themed logo container with smooth motion-blur settle */}
+              <motion.div
+                initial={{ scale: 0.78, y: 14, opacity: 0, filter: 'blur(12px)' }}
+                animate={{ 
+                  scale: 1, 
+                  y: 0, 
+                  opacity: 1, 
+                  filter: 'blur(0px)' 
+                }}
+                exit={{ scale: 1.05, y: -10, opacity: 0, filter: 'blur(8px)' }}
+                transition={{ 
+                  type: 'spring', 
+                  stiffness: 280, 
+                  damping: 26, 
+                  mass: 0.8 
+                }}
+                className={`relative w-28 h-28 rounded-3xl bg-white ${tabThemeConfig[transitioningTab].iconColor} flex items-center justify-center shadow-[0_25px_60px_rgba(0,0,0,0.4)] ring-8 ring-white/30 will-change-transform`}
+                style={{ color: tabThemeConfig[transitioningTab].primary }}
+              >
+                <motion.div
+                  initial={{ scale: 0.94, y: 0, opacity: 0.85 }}
+                  animate={{ scale: [0.96, 1.14, 1], y: [0, -4, 0], opacity: 1 }}
+                  transition={{
+                    scale: { duration: 0.82, times: [0, 0.45, 1], ease: 'easeInOut', delay: 0.14 },
+                    y: { duration: 0.82, times: [0, 0.45, 1], ease: 'easeInOut', delay: 0.14 },
+                    opacity: { duration: 0.2 },
+                  }}
+                >
+                  {React.createElement(tabThemeConfig[transitioningTab].icon, { className: "w-14 h-14 stroke-[2.2px]" })}
+                </motion.div>
+              </motion.div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {isAuthenticated && launchStage !== 'ONBOARDING_PET' && launchStage !== 'BUDDY_INTRO' && (
         <div
           id="app-mobile-shell"
-          className="w-full max-w-md md:max-w-2xl lg:max-w-4xl min-h-screen bg-transparent flex flex-col relative shadow-2xl border-x border-[var(--card-border)] overflow-hidden"
-          style={{ paddingBottom: showAppChrome ? 'calc(96px + env(safe-area-inset-bottom, 0px))' : '0px' }}
+          className="w-full max-w-md md:max-w-2xl lg:max-w-4xl min-h-[100dvh] bg-transparent app-shell-textured flex flex-col relative shadow-2xl border-x border-[var(--card-border)] overflow-x-clip"
+          style={{
+            paddingBottom: showAppChrome ? 'calc(108px + env(safe-area-inset-bottom, 0px))' : '0px',
+            ...(activeTabTheme !== 'home' ? {
+              '--primary': tabThemeConfig[activeTabTheme].primary,
+              '--primary-rgb': tabThemeConfig[activeTabTheme].rgb,
+              backgroundImage: `radial-gradient(120% 120% at 50% 0%, rgba(${tabThemeConfig[activeTabTheme].rgb}, 0.16) 0%, rgba(${tabThemeConfig[activeTabTheme].rgb}, 0.1) 50%, transparent 85%), url("data:image/svg+xml,%3Csvg viewBox=\'0 0 240 240\' xmlns=\'http://www.w3.org/2000/svg\'%3E%3Cfilter id=\'g\'%3E%3CfeTurbulence type=\'fractalNoise\' baseFrequency=\'0.75\' numOctaves=\'2\' stitchTiles=\'stitch\'/%3E%3C/filter%3E%3Crect width=\'100%25\' height=\'100%25\' filter=\'url(%23g)\' opacity=\'0.025\'/%3E%3C/svg%3E")`,
+            } : {}),
+          }}
         >
+
+
           {/* Dynamic Route-Specific Background with Interactive Pets & Ambient Light */}
           <DynamicPetBackground route={currentRoute} />
 
@@ -672,7 +801,7 @@ function AppContent() {
               <Header
                 pets={householdData.pets}
                 activePet={activePet}
-                streakDays={activePet.streakDays ?? householdData.streakDays ?? 5}
+                streakDays={activePet.streakDays ?? householdData.streakDays ?? 0}
                 isSyncing={isSyncing}
                 isOnline={isOnline}
                 userPhoto={userProfile?.photoURL || userProfile?.avatar || currentUser?.photoURL || ''}
@@ -684,6 +813,8 @@ function AppContent() {
                 onOpenNotifications={() => navigate('/notifications')}
                 onOpenProfile={() => navigate('/profile')}
                 onOpenSettings={() => setIsSettingsOpen(true)}
+                onOpenPetQuery={() => setIsPetQueryOpen(true)}
+                onOpenBuddy={() => setIsBuddyOpen(true)}
                 isTutorialActive={isVisible}
               />
             </div>
@@ -696,73 +827,33 @@ function AppContent() {
             </div>
           )}
 
-          {/* Global Interactive Search Bar */}
-          {showAppChrome && (
-            <div className="relative z-20 px-3 sm:px-4 pt-2 pb-1">
-              <div className="relative">
-                <Search className="w-4 h-4 text-[var(--primary)] absolute left-3.5 top-3" />
-                <input
-                  id="global-search-input"
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => handleSearchChange(e.target.value)}
-                  placeholder={`Search ${activePet.name}'s vaccines, meds, places, store...`}
-                  className="w-full pl-10 pr-9 py-2.5 bg-[var(--card-bg)] backdrop-blur-xs rounded-2xl border border-[var(--card-border)] text-xs font-medium text-[var(--text)] placeholder:text-[var(--text-muted)] opacity-80 focus:outline-none focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary)]/10 shadow-2xs transition"
-                />
-                {searchQuery && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSearchQuery('');
-                      setSearchResults([]);
-                    }}
-                    className="absolute right-3 top-3 text-[var(--text-muted)] hover:text-[var(--text)]"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
-                )}
-              </div>
-
-              {/* Live Search Results Drawer */}
-              {searchResults.length > 0 && (
-                <div className="mt-2 p-2 bg-[var(--card-bg)] rounded-2xl shadow-xl border border-[var(--card-border)] text-xs z-40 animate-in fade-in">
-                  {searchResults.map((res, i) => (
-                    <button
-                      key={i}
-                      type="button"
-                      onClick={() => {
-                        navigate(res.route);
-                        setSearchQuery('');
-                        setSearchResults([]);
-                      }}
-                      className="w-full p-2 rounded-xl hover:bg-[var(--primary)]/5 text-left flex items-center justify-between border-b border-[var(--primary)]/5 last:border-none transition"
-                    >
-                      <div>
-                        <div className="font-bold text-[var(--text)]">{res.title}</div>
-                        <div className="text-[10px] text-[var(--text-muted)] opacity-70">{res.sub}</div>
-                      </div>
-                      <ArrowRight className="w-3.5 h-3.5 text-[var(--primary)]" />
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* Main Content Area with Fast & Smooth GPU-Accelerated Route Transitions */}
+          {/* Main Content Area with 1-Second Skeleton Loading & Smooth GPU Route Transitions */}
           <main className="relative z-10 flex-1 px-3 sm:px-4 pt-6 pb-4 flex flex-col items-center justify-start w-full min-h-[520px]">
             <div className="w-full flex flex-col items-stretch">
               <AnimatePresence mode="wait" initial={false}>
-                <motion.div
-                  key={currentRoute}
-                  initial={{ opacity: 0, y: 6 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -6 }}
-                  transition={{ duration: 0.18, ease: [0.2, 0, 0, 1] }}
-                  className="w-full"
-                >
-                  {renderCurrentView()}
-                </motion.div>
+                {isTabSkeletonLoading ? (
+                  <motion.div
+                    key={`skeleton-${currentRoute}`}
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    transition={{ duration: 0.16 }}
+                    className="w-full"
+                  >
+                    <MainContentSkeleton route={currentRoute} />
+                  </motion.div>
+                ) : (
+                  <motion.div
+                    key={currentRoute}
+                    initial={{ opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -8 }}
+                    transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                    className="w-full will-change-transform"
+                  >
+                    {renderCurrentView()}
+                  </motion.div>
+                )}
               </AnimatePresence>
             </div>
           </main>
@@ -773,6 +864,7 @@ function AppContent() {
               currentTab={getActiveTab()}
               onSelectTab={handleSelectTab}
               onOpenQuickCare={() => setIsQuickCareOpen(true)}
+              activeTheme={activeTabTheme}
             />
           )}
 
@@ -858,16 +950,40 @@ function AppContent() {
             onClose={() => {}}
             onNavigate={(tab) => handleSelectTab(tab as NavTab)}
           />
+
+          <PetQueryModal
+            isOpen={isPetQueryOpen}
+            onClose={() => setIsPetQueryOpen(false)}
+            activePet={activePet}
+            householdData={householdData}
+            onNavigate={(route) => navigate(route)}
+            initialQuery={petQueryInitial}
+          />
+
+          <BuddyAIAssistant
+            isOpen={isBuddyOpen}
+            onOpen={() => {
+              setIsBuddyOpen(true);
+            }}
+            onClose={() => setIsBuddyOpen(false)}
+            pet={activePet}
+            onNavigate={(tab) => handleSelectTab(tab as NavTab)}
+            currentTab={getActiveTab()}
+          />
         </div>
       )}
-    </motion.div>
+    </div>
   );
 }
 
 export default function App() {
   return (
-    <AppProvider>
-      <AppContent />
-    </AppProvider>
+    <ErrorBoundary>
+      <AppProvider>
+        <ErrorBoundary>
+          <AppContent />
+        </ErrorBoundary>
+      </AppProvider>
+    </ErrorBoundary>
   );
 }

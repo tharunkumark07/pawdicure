@@ -1,6 +1,8 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Activity, Droplet, Sparkles, Heart } from 'lucide-react';
+import { Activity, Droplet, Sparkles } from 'lucide-react';
+import { useApp } from '../context/AppContext';
+import { getUserLocalDate } from '../lib/timeUtils';
 
 interface HealthTrendPoint {
   day: string;
@@ -15,29 +17,53 @@ interface WeeklyHealthChartProps {
 }
 
 export function WeeklyHealthChart({ petName, species }: WeeklyHealthChartProps) {
+  const { activePet, activities = [] } = useApp();
   const containerRef = useRef<HTMLDivElement>(null);
   const [dimensions, setDimensions] = useState({ width: 500, height: 260 });
   const [activeTab, setActiveTab] = useState<'wellness' | 'activity' | 'hydration'>('wellness');
   const [selectedPointIndex, setSelectedPointIndex] = useState<number | null>(6); // Default to latest day
+  const todayKey = getUserLocalDate();
 
-  // Generate species-appropriate mock health data for the past week
-  const isCat = species === 'Cat';
-  const data: HealthTrendPoint[] = [
-    { day: 'Mon', wellnessScore: 78.4, activityMins: isCat ? 25 : 55, hydrationMl: isCat ? 150 : 480 },
-    { day: 'Tue', wellnessScore: 82.1, activityMins: isCat ? 35 : 65, hydrationMl: isCat ? 180 : 520 },
-    { day: 'Wed', wellnessScore: 80.5, activityMins: isCat ? 30 : 45, hydrationMl: isCat ? 160 : 450 },
-    { day: 'Thu', wellnessScore: 88.9, activityMins: isCat ? 50 : 80, hydrationMl: isCat ? 210 : 610 },
-    { day: 'Fri', wellnessScore: 84.2, activityMins: isCat ? 40 : 70, hydrationMl: isCat ? 190 : 560 },
-    { day: 'Sat', wellnessScore: 92.6, activityMins: isCat ? 55 : 95, hydrationMl: isCat ? 240 : 680 },
-    { day: 'Sun', wellnessScore: 86.3, activityMins: isCat ? 42 : 75, hydrationMl: isCat ? 200 : 590 },
-  ];
+  // Compute real 7-day health data from logged activities & activePet state (0 when empty)
+  const data: HealthTrendPoint[] = useMemo(() => {
+    const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    const now = new Date();
+    const list: HealthTrendPoint[] = [];
 
-  // Observe container size for flawless responsive layout (as required by instructions)
+    for (let offset = 6; offset >= 0; offset--) {
+      const d = new Date(now);
+      d.setDate(now.getDate() - offset);
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const dayNum = String(d.getDate()).padStart(2, '0');
+      const dateKey = `${y}-${m}-${dayNum}`;
+      const isToday = dateKey === todayKey;
+
+      const dayActs = activities.filter(
+        (a) => (!a.petId || a.petId === activePet.id) && a.date === dateKey
+      );
+      const mins = dayActs.reduce((sum, a) => sum + (a.durationMinutes || 0), 0);
+      const ml = isToday ? Math.max(0, activePet.currentMl ?? activePet.hydrationMl ?? 0) : 0;
+      const wellness = isToday
+        ? Math.min(100, Math.max(0, activePet.careScore ?? 0))
+        : Math.min(100, dayActs.length * 25);
+
+      list.push({
+        day: dayNames[d.getDay()],
+        wellnessScore: Number(wellness.toFixed(1)),
+        activityMins: mins,
+        hydrationMl: Math.round(ml),
+      });
+    }
+    return list;
+  }, [activities, activePet.id, activePet.careScore, activePet.currentMl, activePet.hydrationMl, todayKey]);
+
+  // Observe container size for flawless responsive layout
   useEffect(() => {
     if (!containerRef.current) return;
     const resizeObserver = new ResizeObserver((entries) => {
       for (let entry of entries) {
-        const { width, height } = entry.contentRect;
+        const { width } = entry.contentRect;
         setDimensions({
           width: Math.max(width, 280),
           height: 260
@@ -292,14 +318,27 @@ export function WeeklyHealthChart({ petName, species }: WeeklyHealthChartProps) 
       </div>
 
       {/* Insight banner matching selected tab */}
-      <div className="bg-slate-50 border border-slate-100 rounded-2xl p-3 flex items-center gap-2.5 z-10 relative">
-        <span className="text-xl shrink-0">📊</span>
-        <div className="text-[11px] sm:text-xs text-slate-600 leading-normal font-semibold">
-          {activeTab === 'wellness' && `High score on Sat (${data[5].wellnessScore}%) indicates optimal alignment of care & cardiac metrics.`}
-          {activeTab === 'activity' && `Daily average playtime sits at ${Number((data.reduce((acc, d) => acc + d.activityMins, 0) / 7).toFixed(3))} minutes of cardiac agitation/exercise.`}
-          {activeTab === 'hydration' && `Average intracellular intake is ${Number((data.reduce((acc, d) => acc + d.hydrationMl, 0) / 7).toFixed(3))} ml across the cycle.`}
-        </div>
-      </div>
+      {(() => {
+        const peakPoint = data.reduce(
+          (best, curr) => (curr.wellnessScore > best.wellnessScore ? curr : best),
+          data[0]
+        );
+        const avgActivity = Number((data.reduce((acc, d) => acc + d.activityMins, 0) / 7).toFixed(1));
+        const avgHydration = Math.round(data.reduce((acc, d) => acc + d.hydrationMl, 0) / 7);
+        return (
+          <div className="bg-slate-50 border border-slate-100 rounded-2xl p-3 flex items-center gap-2.5 z-10 relative">
+            <span className="text-xl shrink-0">📊</span>
+            <div className="text-[11px] sm:text-xs text-slate-600 leading-normal font-semibold">
+              {activeTab === 'wellness' &&
+                (peakPoint.wellnessScore > 0
+                  ? `Peak wellness on ${peakPoint.day} (${peakPoint.wellnessScore}%) across this 7-day cycle.`
+                  : `Log meals, hydration, or activities for ${petName} to track weekly wellness trends.`)}
+              {activeTab === 'activity' && `Daily average playtime is ${avgActivity} minutes across the 7-day cycle.`}
+              {activeTab === 'hydration' && `Average logged hydration is ${avgHydration} ml across the 7-day cycle.`}
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 }
