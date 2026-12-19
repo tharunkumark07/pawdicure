@@ -3,10 +3,10 @@
   "appId": "1:853208564543:web:f8cc3b24b27559f41e498a",
   "apiKey": "AIzaSyC2kdrP4KJ4eyo2ah_FAekBH5h5You2Jbg",
   "authDomain": "petmamageapp.firebaseapp.com",
-  "firestoreDatabaseId": "(default)",
+  "firestoreDatabaseId": "ai-studio-pawdicurepetcare-2730d47e-3992-498d-a6a8-831776db2202",
   "storageBucket": "petmamageapp.firebasestorage.app",
   "messagingSenderId": "853208564543",
   "measurementId": "G-WK5JJCJGSY",
-  "oAuthClientId": "",
+  "oAuthClientId": "853208564543-ls1v37bt9frquublq2uqrb76um48g239.apps.googleusercontent.com",
   "recaptchaSiteKey": ""
 }

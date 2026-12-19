@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useApp } from '../context/AppContext';
 import { Gauge } from '../components/Gauge';
@@ -6,6 +6,7 @@ import { AnimatedChart } from '../components/AnimatedChart';
 import { WeeklyHealthChart } from '../components/WeeklyHealthChart';
 import { ShinyText } from '../components/ui/reactbits/ShinyText';
 import { getUserLocalDate, getUserLocalTime } from '../lib/timeUtils';
+import { wearableSyncService } from '../services/wearableSyncService';
 import {
   Activity,
   Footprints,
@@ -27,7 +28,16 @@ export function StatsView() {
     activities = [],
     householdData,
     logPetActivity,
+    userId,
   } = useApp();
+
+  const [connectedDevices, setConnectedDevices] = useState<any[]>([]);
+  useEffect(() => {
+    if (!userId) return;
+    wearableSyncService.getConnectedDevices(userId).then(setConnectedDevices).catch(() => {});
+  }, [userId]);
+
+  const isWearableConnected = connectedDevices.some(d => d.status === 'connected');
 
   const petActivities = useMemo(
     () => activities.filter((a) => !a.petId || a.petId === activePet.id),
@@ -45,17 +55,19 @@ export function StatsView() {
   const hydrationVal = Math.min(100, Math.max(0, activePet.hydrationPercent ?? 0));
   const stepsToday = Math.max(0, activePet.stepsToday ?? 0);
   const stepsGoalVal = Math.max(1, activePet.stepsGoal || 10000);
-  const activityVal = Math.min(100, Math.round((stepsToday / stepsGoalVal) * 100));
+  const activityVal = isWearableConnected ? Math.min(100, Math.round((stepsToday / stepsGoalVal) * 100)) : 0;
   const careVal = Math.min(100, Math.max(0, activePet.careScore ?? 0));
 
   const overallWellness = Number(((hygieneVal + nutritionVal + hydrationVal + activityVal + careVal) / 5).toFixed(1));
 
   // Real KPI calculations starting from 0 and rising dynamically
-  const formattedStepsToday = Math.round(stepsToday);
-  const stepsPercent = Number(Math.min(100, (stepsToday / stepsGoalVal) * 100).toFixed(1));
+  const rawStepsToday = Math.round(stepsToday);
+  const formattedStepsToday = isWearableConnected ? rawStepsToday.toLocaleString() : '-';
+  const stepsPercent = isWearableConnected ? Number(Math.min(100, (stepsToday / stepsGoalVal) * 100).toFixed(1)) : 0;
 
   const caloriesBurned = Math.max(0, activePet.caloriesBurned ?? 0);
-  const formattedCalories = Math.round(caloriesBurned);
+  const rawCalories = Math.round(caloriesBurned);
+  const formattedCalories = isWearableConnected ? rawCalories.toLocaleString() : '-';
   const dailyCaloriesGoal = Math.max(1, activePet.dailyCaloriesGoal || (activePet.species === 'Cat' ? 240 : 1240));
   const formattedCaloriesGoal = Math.round(dailyCaloriesGoal);
 
@@ -67,7 +79,8 @@ export function StatsView() {
   const formattedGoalMl = Math.round(goalMl);
 
   const restingBpm = Math.max(0, activePet.restingBpm ?? 0);
-  const formattedRestingBpm = Math.round(restingBpm);
+  const rawRestingBpm = Math.round(restingBpm);
+  const formattedRestingBpm = isWearableConnected && rawRestingBpm > 0 ? `${rawRestingBpm} BPM` : '-';
 
   const [activeMetric, setActiveMetric] = useState<'steps' | 'calories' | 'hydration' | 'heart'>('steps');
   const [activeTab, setActiveTab] = useState<'Biometrics' | 'Telemetry' | 'Wellness' | 'History'>('Biometrics');
@@ -141,10 +154,10 @@ export function StatsView() {
   const weeklyHeartData = useMemo(() => {
     return last7Days.map((d) => ({
       label: d.label,
-      value: d.isToday ? formattedRestingBpm : 0,
-      secondary: d.isToday ? (formattedRestingBpm > 0 ? 'Logged BPM' : 'No reading') : 'No reading',
+      value: d.isToday && isWearableConnected ? rawRestingBpm : 0,
+      secondary: d.isToday && isWearableConnected ? (rawRestingBpm > 0 ? 'Logged BPM' : 'No reading') : 'No reading',
     }));
-  }, [last7Days, formattedRestingBpm]);
+  }, [last7Days, rawRestingBpm, isWearableConnected]);
 
   // 6-Month Vitality & Activity trend built from real logged activities + current careScore
   const vitalityScore = Math.min(100, Math.round(overallWellness));
@@ -267,15 +280,15 @@ export function StatsView() {
               <Gauge 
                 value={stepsPercent} 
                 label="Daily Steps" 
-                sublabel={`${formattedStepsToday.toLocaleString()} / ${stepsGoal.toLocaleString()} steps`} 
+                sublabel={isWearableConnected ? `${formattedStepsToday} / ${stepsGoal.toLocaleString()} steps` : '-'} 
                 color="orange"
                 unit="%"
                 icon={<Footprints className="w-4 h-4" />}
               />
               <Gauge 
-                value={Math.min(100, Number(((formattedCalories / formattedCaloriesGoal) * 100).toFixed(1)))} 
+                value={isWearableConnected ? Math.min(100, Number(((caloriesBurned / formattedCaloriesGoal) * 100).toFixed(1))) : 0} 
                 label="Calories Burned" 
-                sublabel={`${formattedCalories} / ${formattedCaloriesGoal} kcal`} 
+                sublabel={isWearableConnected ? `${formattedCalories} / ${formattedCaloriesGoal} kcal` : '-'} 
                 color="rose"
                 unit="%"
                 icon={<Flame className="w-4 h-4" />}
@@ -289,9 +302,9 @@ export function StatsView() {
                 icon={<Droplet className="w-4 h-4" />}
               />
               <Gauge 
-                value={formattedRestingBpm > 0 ? Math.min(100, Math.round((formattedRestingBpm / (activePet.species === 'Cat' ? 160 : 120)) * 100)) : 0} 
+                value={isWearableConnected && restingBpm > 0 ? Math.min(100, Math.round((restingBpm / (activePet.species === 'Cat' ? 160 : 120)) * 100)) : 0} 
                 label="Heart Rate" 
-                sublabel={formattedRestingBpm > 0 ? `${formattedRestingBpm} BPM` : '0 BPM (Unlogged)'} 
+                sublabel={isWearableConnected ? formattedRestingBpm : '-'} 
                 color="indigo"
                 unit="%"
                 icon={<Heart className="w-4 h-4" />}
@@ -509,12 +522,12 @@ export function StatsView() {
               {/* Progress Bar */}
               <div className="space-y-1">
                 <div className="flex justify-between text-[10px] font-bold text-slate-700">
-                  <span>{formattedStepsToday.toLocaleString()} / 5,000 steps</span>
-                  <span>{Math.min(100, Math.round((formattedStepsToday / 5000) * 100))}%</span>
+                  <span>{formattedStepsToday} / 5,000 steps</span>
+                  <span>{isWearableConnected ? `${Math.min(100, Math.round((rawStepsToday / 5000) * 100))}%` : '-'}</span>
                 </div>
                 <div className="h-2 w-full bg-slate-100 rounded-full overflow-hidden">
                   <div
-                    style={{ width: `${Math.min(100, Math.round((formattedStepsToday / 5000) * 100))}%` }}
+                    style={{ width: `${isWearableConnected ? Math.min(100, Math.round((rawStepsToday / 5000) * 100)) : 0}%` }}
                     className="h-full bg-orange-500 rounded-full transition-all duration-500"
                   />
                 </div>
@@ -523,8 +536,8 @@ export function StatsView() {
 
             <div className="pt-2 border-t border-slate-50 flex items-center justify-between text-[10px] font-bold">
               <span className="text-slate-400">STATUS:</span>
-              <span className={formattedStepsToday >= 5000 ? "text-emerald-600 bg-emerald-50 px-2.5 py-0.5 rounded-full" : "text-amber-600 bg-amber-50 px-2.5 py-0.5 rounded-full"}>
-                {formattedStepsToday >= 5000 ? "✓ Unlocked" : "⏳ In Progress"}
+              <span className={isWearableConnected && rawStepsToday >= 5000 ? "text-emerald-600 bg-emerald-50 px-2.5 py-0.5 rounded-full" : "text-amber-600 bg-amber-50 px-2.5 py-0.5 rounded-full"}>
+                {isWearableConnected && rawStepsToday >= 5000 ? "✓ Unlocked" : "⏳ In Progress (-)"}
               </span>
             </div>
           </div>

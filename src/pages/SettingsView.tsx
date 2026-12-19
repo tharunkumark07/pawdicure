@@ -26,6 +26,8 @@ import {
   Sunrise,
   Sun,
   Sunset,
+  Archive,
+  Download,
 } from 'lucide-react';
 import { DeletePetModal } from '../components/DeletePetModal';
 import { LogoutConfirmModal } from '../components/LogoutConfirmModal';
@@ -166,6 +168,30 @@ export function SettingsView() {
       showToast('Cloud database synchronized! ☁️', 'success', '🔄');
     } else {
       showToast('Saved locally — cloud sync pending.', 'info', '💾');
+    }
+  };
+
+  const [isDownloadingZip, setIsDownloadingZip] = useState(false);
+
+  const handleDownloadProjectZip = async () => {
+    setIsDownloadingZip(true);
+    try {
+      const res = await fetch('/api/download-project');
+      if (!res.ok) throw new Error('Failed to generate project zip.');
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'PAWdiCURE_Project.zip';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('Project ZIP downloaded!', 'success');
+    } catch (err: any) {
+      showToast(err?.message || 'Unable to download project zip.', 'error');
+    } finally {
+      setIsDownloadingZip(false);
     }
   };
 
@@ -359,6 +385,33 @@ export function SettingsView() {
           className="px-4 py-2 min-h-[40px] rounded-xl bg-[var(--background-alt)] hover:bg-[var(--card-border)]/40 border border-[var(--card-border)] text-[var(--text)] text-xs sm:text-sm font-bold transition shadow-2xs shrink-0 cursor-pointer"
         >
           Sync Now
+        </button>
+      </div>
+
+      {/* Download Project Source (.zip) */}
+      <div className="surface-textured bg-[var(--card-bg)] p-4 sm:p-5 rounded-3xl border border-[var(--card-border)] flex items-center justify-between gap-3">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="w-10 h-10 rounded-2xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shadow-2xs shrink-0">
+            <Archive className="w-5 h-5" />
+          </div>
+          <div className="min-w-0">
+            <h3 className="font-display font-bold text-sm sm:text-base text-[var(--text)]">
+              Project Source Code (.zip)
+            </h3>
+            <p className="text-xs text-[var(--text-muted)] mt-0.5">
+              Download the complete PAWdiCURE codebase archive
+            </p>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={handleDownloadProjectZip}
+          disabled={isDownloadingZip}
+          className="px-4 py-2 min-h-[40px] rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white text-xs sm:text-sm font-bold transition shadow-xs shrink-0 cursor-pointer flex items-center gap-1.5 disabled:opacity-60"
+        >
+          <Download className="w-4 h-4" />
+          <span>{isDownloadingZip ? 'Packaging...' : 'Download ZIP'}</span>
         </button>
       </div>
 

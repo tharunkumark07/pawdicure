@@ -21,6 +21,7 @@ import { PAWdiCURELoading } from './components/PAWdiCURELoading';
 import { MainContentSkeleton } from './components/MainContentSkeleton';
 import { safeStorage, safeSessionStorage } from './lib/safeStorage';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { AddPetPromptState } from './components/AddPetPromptState';
 
 // Views
 import { HomeView } from './views/HomeView';
@@ -450,6 +451,12 @@ function AppContent() {
 
   // Render view based on route
   const renderCurrentView = () => {
+    const hasPets = Object.keys(householdData.pets || {}).length > 0 && activePet.id !== 'empty';
+
+    if (!hasPets && !['/auth', '/onboarding', '/onboarding/pet', '/settings', '/profile'].includes(currentRoute)) {
+      return <AddPetPromptState onOpenAddPet={() => setIsAddPetOpen(true)} />;
+    }
+
     if (currentRoute === '/feed') {
       return (
         <FeedView

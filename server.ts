@@ -2,6 +2,7 @@ import 'dotenv/config';
 import express from "express";
 import path from "path";
 import fs from "fs";
+import zlib from "zlib";
 import { createServer as createViteServer } from "vite";
 import firebaseConfig from './firebase-applet-config.json';
 import webpush from 'web-push';
@@ -1800,6 +1801,158 @@ Guidelines:
     } catch (error: any) {
       console.error("Failed to create SQL record:", error);
       res.status(500).json({ error: error.message || "Failed to create record" });
+    }
+  });
+
+  // -------------------------------------------------------------
+  // PROJECT SOURCE CODE ZIP EXPORT ENDPOINT
+  // -------------------------------------------------------------
+  const crcTable = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) {
+      c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    }
+    crcTable[n] = c >>> 0;
+  }
+
+  const computeCrc32 = (buf: Buffer): number => {
+    let crc = 0xffffffff;
+    for (let i = 0; i < buf.length; i++) {
+      crc = crcTable[(crc ^ buf[i]) & 0xff] ^ (crc >>> 8);
+    }
+    return (crc ^ 0xffffffff) >>> 0;
+  };
+
+  const toDosDateTime = (date: Date) => {
+    const year = Math.max(1980, date.getFullYear());
+    const dosTime =
+      ((date.getHours() & 0x1f) << 11) |
+      ((date.getMinutes() & 0x3f) << 5) |
+      ((date.getSeconds() >> 1) & 0x1f);
+    const dosDate =
+      (((year - 1980) & 0x7f) << 9) |
+      (((date.getMonth() + 1) & 0x0f) << 5) |
+      (date.getDate() & 0x1f);
+    return { dosTime, dosDate };
+  };
+
+  const EXCLUDED_DIRS = new Set([
+    'node_modules',
+    'dist',
+    'build',
+    'coverage',
+    '.git',
+    '.aistudio',
+  ]);
+
+  const shouldExcludeFile = (name: string): boolean => {
+    if (name === '.DS_Store' || name === 'vapid-keys.json') return true;
+    if (name.endsWith('.log') || name.endsWith('.zip')) return true;
+    if (name.startsWith('.env') && name !== '.env.example') return true;
+    return false;
+  };
+
+  const collectProjectFiles = (
+    dir: string,
+    rootDir: string,
+    out: Array<{ relPath: string; fullPath: string; mtime: Date }> = []
+  ) => {
+    const entries = fs.readdirSync(dir, { withFileTypes: true });
+    for (const entry of entries) {
+      if (entry.isSymbolicLink()) continue;
+      const fullPath = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        if (EXCLUDED_DIRS.has(entry.name)) continue;
+        collectProjectFiles(fullPath, rootDir, out);
+      } else if (entry.isFile()) {
+        if (shouldExcludeFile(entry.name)) continue;
+        const relPath = path.relative(rootDir, fullPath).split(path.sep).join('/');
+        const stat = fs.statSync(fullPath);
+        out.push({ relPath: `PAWdiCURE/${relPath}`, fullPath, mtime: stat.mtime });
+      }
+    }
+    return out;
+  };
+
+  const buildProjectZipBuffer = (rootDir: string): Buffer => {
+    const files = collectProjectFiles(rootDir, rootDir);
+    const localParts: Buffer[] = [];
+    const centralParts: Buffer[] = [];
+    let offset = 0;
+
+    for (const file of files) {
+      const raw = fs.readFileSync(file.fullPath);
+      const compressed = zlib.deflateRawSync(raw);
+      const crc = computeCrc32(raw);
+      const { dosTime, dosDate } = toDosDateTime(file.mtime);
+      const nameBuf = Buffer.from(file.relPath, 'utf8');
+
+      const localHeader = Buffer.alloc(30 + nameBuf.length);
+      localHeader.writeUInt32LE(0x04034b50, 0);
+      localHeader.writeUInt16LE(20, 4);
+      localHeader.writeUInt16LE(0x0800, 6);
+      localHeader.writeUInt16LE(8, 8);
+      localHeader.writeUInt16LE(dosTime, 10);
+      localHeader.writeUInt16LE(dosDate, 12);
+      localHeader.writeUInt32LE(crc, 14);
+      localHeader.writeUInt32LE(compressed.length, 18);
+      localHeader.writeUInt32LE(raw.length, 22);
+      localHeader.writeUInt16LE(nameBuf.length, 26);
+      localHeader.writeUInt16LE(0, 28);
+      nameBuf.copy(localHeader, 30);
+
+      localParts.push(localHeader, compressed);
+
+      const centralHeader = Buffer.alloc(46 + nameBuf.length);
+      centralHeader.writeUInt32LE(0x02014b50, 0);
+      centralHeader.writeUInt16LE(20, 4);
+      centralHeader.writeUInt16LE(20, 6);
+      centralHeader.writeUInt16LE(0x0800, 8);
+      centralHeader.writeUInt16LE(8, 10);
+      centralHeader.writeUInt16LE(dosTime, 12);
+      centralHeader.writeUInt16LE(dosDate, 14);
+      centralHeader.writeUInt32LE(crc, 16);
+      centralHeader.writeUInt32LE(compressed.length, 20);
+      centralHeader.writeUInt32LE(raw.length, 24);
+      centralHeader.writeUInt16LE(nameBuf.length, 28);
+      centralHeader.writeUInt16LE(0, 30);
+      centralHeader.writeUInt16LE(0, 32);
+      centralHeader.writeUInt16LE(0, 34);
+      centralHeader.writeUInt16LE(0, 36);
+      centralHeader.writeUInt32LE(0, 38);
+      centralHeader.writeUInt32LE(offset, 42);
+      nameBuf.copy(centralHeader, 46);
+
+      centralParts.push(centralHeader);
+      offset += localHeader.length + compressed.length;
+    }
+
+    const centralDir = Buffer.concat(centralParts);
+    const eocd = Buffer.alloc(22);
+    eocd.writeUInt32LE(0x06054b50, 0);
+    eocd.writeUInt16LE(0, 4);
+    eocd.writeUInt16LE(0, 6);
+    eocd.writeUInt16LE(files.length, 8);
+    eocd.writeUInt16LE(files.length, 10);
+    eocd.writeUInt32LE(centralDir.length, 12);
+    eocd.writeUInt32LE(offset, 16);
+    eocd.writeUInt16LE(0, 20);
+
+    return Buffer.concat([...localParts, centralDir, eocd]);
+  };
+
+  app.get("/api/download-project", (req, res) => {
+    try {
+      const zipBuffer = buildProjectZipBuffer(process.cwd());
+      res.setHeader('Content-Type', 'application/zip');
+      res.setHeader('Content-Disposition', 'attachment; filename="PAWdiCURE_Project.zip"');
+      res.setHeader('Content-Length', String(zipBuffer.length));
+      res.setHeader('Cache-Control', 'no-store');
+      return res.send(zipBuffer);
+    } catch (err: any) {
+      console.error("Failed to generate project zip:", err);
+      return res.status(500).json({ error: err?.message || "Failed to generate project zip" });
     }
   });
 
